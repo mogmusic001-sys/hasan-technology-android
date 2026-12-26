@@ -532,7 +532,13 @@ class _AdminPageState extends State<AdminPage> {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Add New Phone'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: category, decoration: const InputDecoration(labelText: 'Category (Phones, Tablets, Laptops, Audio, Wearables, Accessories, Appliances)')),
+        DropdownButtonFormField<String>(
+          value: category.text,
+          decoration: const InputDecoration(labelText: 'Product Category'),
+          items: const ['Phones', 'Tablets', 'Laptops', 'Audio', 'Wearables', 'Accessories', 'Appliances']
+            .map((value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
+          onChanged: (value) { if (value != null) category.text = value; },
+        ),
         TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
         TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
         TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (BDT)')),
