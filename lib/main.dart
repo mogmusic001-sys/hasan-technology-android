@@ -99,7 +99,7 @@ class _ShopPageState extends State<ShopPage> {
       actions: [
         IconButton(tooltip: 'Full Phone Catalog', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
         if (appAdminSession && db.auth.currentUser != null)
-          IconButton(tooltip: 'Admin logout', icon: const Icon(Icons.logout_rounded), onPressed: adminLogout)
+          TextButton.icon(tooltip: 'Admin logout', icon: const Icon(Icons.logout_rounded), label: const Text('Logout'), onPressed: adminLogout)
         else
           IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
@@ -121,8 +121,13 @@ class _ShopPageState extends State<ShopPage> {
       const SizedBox(height: 18),
       const Text('SHOP BY CATEGORY', style: TextStyle(fontSize: 13, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
       const SizedBox(height: 10),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Wrap(
-        spacing: 12, runSpacing: 12, alignment: WrapAlignment.start,
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 12,
+        childAspectRatio: 1.05,
         children: [
           _categoryShortcut('Phones', Icons.phone_iphone_rounded),
           _categoryShortcut('Tablets', Icons.tablet_mac_rounded),
@@ -184,7 +189,7 @@ class _ShopPageState extends State<ShopPage> {
         setState(() => _selectedTab = index);
         if (index == 0) return;
         if (index == 1) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()));
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoryPage()));
         } else if (index == 2) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
             title: 'Shopping Cart', subtitle: 'Your selected products will appear here.',
@@ -194,9 +199,9 @@ class _ShopPageState extends State<ShopPage> {
             title: 'Clips', subtitle: 'Product videos and short reviews will appear here.',
             icon: Icons.play_circle_outline,)));
         } else if (index == 4) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
-            title: 'Home Appliances', subtitle: 'Home appliance categories and products will be organized here.',
-            icon: Icons.kitchen_outlined,)));
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoryLandingPage(
+            title: 'Appliances', icon: Icons.kitchen_outlined,
+            subtitle: 'Home appliances and kitchen devices. Products will appear here when added.')));
         } else if (index == 5) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
             title: 'Account', subtitle: 'Sign-in, orders, saved items and support.',
@@ -215,17 +220,23 @@ class _ShopPageState extends State<ShopPage> {
   );
 
 
-  Widget _categoryShortcut(String label, IconData icon) => SizedBox(width: 88, child: InkWell(
-    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => label == 'Appliances'
-      ? const ReferenceSectionPage(title: 'Home Appliances', subtitle: 'Explore home appliance categories and products.', icon: Icons.kitchen_rounded)
-      : const CatalogPage())),
+  Widget _categoryShortcut(String label, IconData icon) => InkWell(
+    onTap: () {
+      if (label == 'Phones') {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()));
+      } else {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryLandingPage(
+          title: label, icon: icon,
+          subtitle: '$label products will be shown here when they are added to the store.')));
+      }
+    },
     borderRadius: BorderRadius.circular(14),
-    child: Column(children: [
-      Container(width: 56, height: 56, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE7EBEF))), child: Icon(icon, color: const Color(0xFF244E70), size: 25)),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Container(width: 58, height: 58, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE7EBEF))), child: Icon(icon, color: const Color(0xFF244E70), size: 27)),
       const SizedBox(height: 6),
-      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF536273))),
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF536273))),
     ]),
-  ));
+  );
 
   Future<void> adminLogout() async {
     try {
@@ -268,6 +279,81 @@ class _ShopPageState extends State<ShopPage> {
     ));
     email.dispose(); pass.dispose();
   }
+}
+
+class CategoryLandingPage extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  const CategoryLandingPage({super.key, required this.title, required this.subtitle, required this.icon});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF5F8FC),
+    appBar: AppBar(backgroundColor: Colors.white, title: Text(title)),
+    body: Center(child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 104, height: 104,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFE3EAF1))),
+          child: Icon(icon, size: 56, color: const Color(0xFF244E70))),
+        const SizedBox(height: 20),
+        Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF14243A))),
+        const SizedBox(height: 8),
+        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF718092))),
+      ]),
+    )),
+  );
+}
+
+class CategoryPage extends StatelessWidget {
+  const CategoryPage({super.key});
+  static const entries = <(String, IconData)>[
+    ('Phones', Icons.phone_iphone_rounded),
+    ('Tablets', Icons.tablet_mac_rounded),
+    ('Laptops', Icons.laptop_mac_rounded),
+    ('Audio', Icons.headphones_rounded),
+    ('Wearables', Icons.watch_rounded),
+    ('Accessories', Icons.cable_rounded),
+    ('Appliances', Icons.kitchen_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF5F8FC),
+    appBar: AppBar(backgroundColor: Colors.white, title: const Text('Categories')),
+    body: GridView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: entries.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.35),
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        return InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            if (entry.$1 == 'Phones') {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()));
+            } else {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryLandingPage(
+                title: entry.$1, icon: entry.$2,
+                subtitle: '${entry.$1} products will be shown here when they are added to the store.')));
+            }
+          },
+          child: Container(
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE3EAF1))),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(entry.$2, size: 38, color: const Color(0xFF244E70)),
+              const SizedBox(height: 10),
+              Text(entry.$1, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF26374A))),
+            ]),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class ReferenceSectionPage extends StatelessWidget {
