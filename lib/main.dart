@@ -68,54 +68,54 @@ class _ShopPageState extends State<ShopPage> {
       backgroundColor: Colors.white,
       title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('HASAN TECHNOLOGY', style: TextStyle(fontWeight: FontWeight.w900, color: blue)),
-        Text('আপনার বিশ্বস্ত মোবাইল শপ', style: TextStyle(fontSize: 11)),
+        Text('Your Trusted Mobile Shop', style: TextStyle(fontSize: 11)),
       ]),
       actions: [
-        IconButton(tooltip: 'সব ফোনের ক্যাটালগ', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
+        IconButton(tooltip: 'Full Phone Catalog', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
         IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
       ],
     ),
     body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
-      TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(hintText: 'মোবাইলের নাম লিখে খুঁজুন', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
+      TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(hintText: 'Search phone name', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
       const SizedBox(height: 16),
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFFDDEEFF), Color(0xFFF0F7FF)])), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Find Your Next Phone', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: blue)),
-        SizedBox(height: 5), Text('সেরা স্মার্টফোন, সেরা দামে।'),
+        SizedBox(height: 5), Text('Best smartphones at the best prices.'),
       ])),
       const SizedBox(height: 18),
-      const Text('মোবাইল ক্যাটালগ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+      const Text('Mobile Catalog', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       if (loading) const Center(child: Padding(padding: EdgeInsets.all(35), child: CircularProgressIndicator())),
-      if (!loading && filtered.isEmpty && filteredCatalogPreview.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('এখনো কোনো মোবাইল যোগ করা হয়নি।'))),
+      if (!loading && filtered.isEmpty && filteredCatalogPreview.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No mobile phones have been added yet.'))),
       if (!loading && filtered.isEmpty && filteredCatalogPreview.isNotEmpty) ...[
-        const Padding(padding: EdgeInsets.only(top: 8, bottom: 6), child: Text('ছবিসহ সাম্প্রতিক ফোন', style: TextStyle(fontWeight: FontWeight.bold))),
+        const Padding(padding: EdgeInsets.only(top: 8, bottom: 6), child: Text('Recently Added Phones', style: TextStyle(fontWeight: FontWeight.bold))),
         ...filteredCatalogPreview.map((p) => Card(color: Colors.white, child: ListTile(
           leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(
-            p['image_url'].toString(), width: 54, height: 58, fit: BoxFit.contain,
+            p['image_url'].toString(), width: 104, height: 72, fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => const Icon(Icons.phone_android),
           )),
           title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text('মুক্তি: ${p['released_date'] ?? 'তথ্য নেই'} • পূর্ণ স্পেসিফিকেশন দেখুন'),
+          subtitle: Text('Released: ${p['released_date'] ?? 'Not available'} • View full specifications'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())),
         ))),
       ],
       ...filtered.map((p) => Card(color: Colors.white, child: ListTile(
         leading: (p['image_urls'] is List && (p['image_urls'] as List).isNotEmpty)
-          ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network((p['image_urls'] as List).first.toString(), width: 52, height: 52, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(Icons.phone_iphone)))
+          ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network((p['image_urls'] as List).first.toString(), width: 104, height: 72, fit: BoxFit.contain, errorBuilder: (_,__,___) => const Icon(Icons.phone_iphone)))
           : const CircleAvatar(child: Icon(Icons.phone_iphone)),
         title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('৳ ${p['price'] ?? 0}  •  স্টক: ${p['stock_quantity'] ?? 0}'),
+        subtitle: Text('৳ ${p['price'] ?? 0}  •  Stock: ${p['stock_quantity'] ?? 0}'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(22), child: ListView(shrinkWrap: true, children: [
           Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8), Text('দাম: ৳ ${p['price'] ?? 0}'),
-          Text('স্টক: ${p['stock_quantity'] ?? 0}'),
+          const SizedBox(height: 8), Text('Price: ৳ ${p['price'] ?? 0}'),
+          Text('Stock: ${p['stock_quantity'] ?? 0}'),
           if ((p['description'] ?? '').toString().isNotEmpty) Text(p['description'].toString()),
           if (p['specifications'] is Map) ...(p['specifications'] as Map).entries.map((e) => Text('${e.key}: ${e.value}')),
           const SizedBox(height: 12),
-          const Text('অর্ডার ও পেমেন্ট সুবিধা পরবর্তী সংস্করণে যুক্ত হবে।'),
+          const Text('Ordering and payment features will be available in a future update.'),
         ])))),
       ))),
     ])),
@@ -127,25 +127,25 @@ class _ShopPageState extends State<ShopPage> {
     await showDialog(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Admin Login'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'ইমেইল')),
-        TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'পাসওয়ার্ড')),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+        TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password')),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         FilledButton(onPressed: () async {
           try {
             final loginEmail = email.text.trim().toLowerCase();
-            if (loginEmail.isEmpty || pass.text.isEmpty) { msg('ইমেইল ও পাসওয়ার্ড লিখুন।'); return; }
+            if (loginEmail.isEmpty || pass.text.isEmpty) { msg('Email ও Password লিখুন।'); return; }
             await db.auth.signInWithPassword(email: loginEmail, password: pass.text);
             final allowed = await db.rpc('is_app_admin');
-            if (allowed != true) { await db.auth.signOut(); appAdminSession = false; msg('এই ইমেইল অ্যাডমিন হিসেবে অনুমোদিত নয়।'); return; }
+            if (allowed != true) { await db.auth.signOut(); appAdminSession = false; msg('এই Email অ্যাডমিন হিসেবে অনুমোদিত নয়।'); return; }
             appAdminSession = true;
             if (!mounted) return;
             Navigator.pop(ctx);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPage()));
           } on AuthException catch (e) { msg(e.message); }
-          catch (_) { msg('লগইন করা যায়নি। ইমেইল ও পাসওয়ার্ড পরীক্ষা করুন।'); }
-        }, child: const Text('লগইন')),
+          catch (_) { msg('Login করা যায়নি। Email ও Password পরীক্ষা করুন।'); }
+        }, child: const Text('Login')),
       ],
     ));
     email.dispose(); pass.dispose();
@@ -171,30 +171,30 @@ class _AdminPageState extends State<AdminPage> {
     await showDialog(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
       if (admins.isEmpty) { reload(setLocal); }
       return AlertDialog(
-        title: const Text('অ্যাডমিন Gmail পরিচালনা'),
+        title: const Text('Manage Admin Emails'),
         content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'নতুন Gmail')),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'New admin email')),
           FilledButton(onPressed: () async {
             final value = email.text.trim().toLowerCase();
-            if (!value.contains('@') || !value.contains('.')) { toast('সঠিক ইমেইল লিখুন।'); return; }
+            if (!value.contains('@') || !value.contains('.')) { toast('সঠিক Email লিখুন।'); return; }
             try {
               await db.from('admin_users').upsert({'email': value, 'is_active': true}, onConflict: 'email');
               email.clear(); await reload(setLocal);
-              toast('ইমেইল অনুমোদিত হয়েছে। আগে Authentication > Users-এ এই Gmail-এর অ্যাকাউন্ট তৈরি থাকতে হবে।');
-            } catch (e) { toast('যোগ করা যায়নি: $e'); }
-          }, child: const Text('ইমেইল যোগ করুন')),
+              toast('Email অনুমোদিত হয়েছে। আগে Authentication > Users-এ এই Gmail-এর অ্যাকাউন্ট তৈরি থাকতে হবে।');
+            } catch (e) { toast('Could not add: $e'); }
+          }, child: const Text('Email যোগ করুন')),
           const Divider(),
           Flexible(child: ListView(shrinkWrap: true, children: admins.map((a) => ListTile(
             dense: true, title: Text(a['email'].toString()),
-            subtitle: Text(a['is_active'] == true ? 'সক্রিয়' : 'নিষ্ক্রিয়'),
+            subtitle: Text(a['is_active'] == true ? 'Active' : 'Inactive'),
             trailing: IconButton(icon: Icon(a['is_active'] == true ? Icons.block : Icons.check_circle_outline),
               onPressed: () async {
                 try { await db.from('admin_users').update({'is_active': !(a['is_active'] == true)}).eq('email', a['email']); await reload(setLocal); }
-                catch (e) { toast('পরিবর্তন করা যায়নি: $e'); }
+                catch (e) { toast('Could not update: $e'); }
               }),
           )).toList())),
         ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
       );
     }));
     email.dispose();
@@ -208,32 +208,33 @@ class _AdminPageState extends State<AdminPage> {
   }
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Admin Dashboard'), actions: [
-      IconButton(tooltip: 'অ্যাডমিন Gmail পরিচালনা', onPressed: manageAdminEmails, icon: const Icon(Icons.manage_accounts)),
+      IconButton(tooltip: 'Manage Admin Emails', onPressed: manageAdminEmails, icon: const Icon(Icons.manage_accounts)),
       IconButton(onPressed: () async { appAdminSession = false; await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout))
     ]),
-    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('মোবাইল যোগ করুন')),
+    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('Add Phone')),
     body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(14), children: [
-      Text('মোট পণ্য: ${items.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      Text('Total products: ${items.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
       ...items.map((p) => Card(child: ListTile(
         title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}'),
-        subtitle: Text('৳ ${p['price'] ?? 0} • স্টক ${p['stock_quantity'] ?? 0}'),
+        subtitle: Text('৳ ${p['price'] ?? 0} • Stock ${p['stock_quantity'] ?? 0}'),
         trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => remove(p)),
       ))),
     ])),
   );
   Future<void> addProduct() async {
+    if (!appAdminSession || db.auth.currentUser == null) return;
     final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('নতুন মোবাইল যোগ করুন'),
+      title: const Text('নতুন Add Phone'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: brand, decoration: const InputDecoration(labelText: 'ব্র্যান্ড')),
-        TextField(controller: model, decoration: const InputDecoration(labelText: 'মডেল')),
-        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'দাম (৳)')),
-        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'স্টক')),
-        TextField(controller: image, decoration: const InputDecoration(labelText: 'ছবির URL (ঐচ্ছিক)')),
-        TextField(controller: desc, decoration: const InputDecoration(labelText: 'বিবরণ')),
+        TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
+        TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
+        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (BDT)')),
+        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stock')),
+        TextField(controller: image, decoration: const InputDecoration(labelText: 'Image URL (optional)')),
+        TextField(controller: desc, decoration: const InputDecoration(labelText: 'Description')),
       ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সংরক্ষণ'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save'))],
     ));
     if (ok == true) {
       try {
@@ -246,14 +247,15 @@ class _AdminPageState extends State<AdminPage> {
           'image_urls': image.text.trim().isEmpty ? [] : [image.text.trim()],
           'specifications': <String,dynamic>{}, 'is_active': true,
         });
-        toast('পণ্য যোগ হয়েছে।'); await refresh();
-      } catch (e) { toast('পণ্য যোগ করা যায়নি: $e'); }
+        toast('Product added.'); await refresh();
+      } catch (e) { toast('পণ্য Could not add: $e'); }
     }
     brand.dispose(); model.dispose(); price.dispose(); stock.dispose(); desc.dispose(); image.dispose();
   }
   Future<void> remove(Map<String,dynamic> p) async {
-    try { await db.from('products').delete().eq('id', p['id']); toast('পণ্য মুছে ফেলা হয়েছে।'); await refresh(); }
-    catch (e) { toast('মুছতে সমস্যা হয়েছে: $e'); }
+    if (!appAdminSession || db.auth.currentUser == null) return;
+    try { await db.from('products').delete().eq('id', p['id']); toast('Product deleted.'); await refresh(); }
+    catch (e) { toast('Could not delete: $e'); }
   }
 }
 
@@ -312,25 +314,26 @@ class _CatalogPageState extends State<CatalogPage> {
 
 
   Future<void> _addCatalogPhone() async {
+    if (!appAdminSession || db.auth.currentUser == null) return;
     final brand = TextEditingController(), model = TextEditingController();
     final date = TextEditingController(text: DateTime.now().toIso8601String().substring(0,10));
     final chipset = TextEditingController(), display = TextEditingController();
     final memory = TextEditingController(text: '8/128, 8/256');
     final source = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('ক্যাটালগে নতুন ফোন যোগ করুন'),
+      title: const Text('Add Phone to Catalog'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: brand, decoration: const InputDecoration(labelText: 'ব্র্যান্ড')),
-        TextField(controller: model, decoration: const InputDecoration(labelText: 'মডেল')),
-        TextField(controller: date, decoration: const InputDecoration(labelText: 'মুক্তির তারিখ (YYYY-MM-DD)')),
-        TextField(controller: chipset, decoration: const InputDecoration(labelText: 'চিপসেট')),
-        TextField(controller: display, decoration: const InputDecoration(labelText: 'ডিসপ্লে')),
-        TextField(controller: memory, decoration: const InputDecoration(labelText: 'RAM/ROM (যেমন 8/128,12/256)')),
-        TextField(controller: source, decoration: const InputDecoration(labelText: 'তথ্যসূত্র URL')),
+        TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
+        TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
+        TextField(controller: date, decoration: const InputDecoration(labelText: 'Release Date (YYYY-MM-DD)')),
+        TextField(controller: chipset, decoration: const InputDecoration(labelText: 'Chipset')),
+        TextField(controller: display, decoration: const InputDecoration(labelText: 'Display')),
+        TextField(controller: memory, decoration: const InputDecoration(labelText: 'RAM/ROM (e.g. 8/128, 12/256)')),
+        TextField(controller: source, decoration: const InputDecoration(labelText: 'Source URL')),
       ])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সংরক্ষণ')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
       ],
     ));
     if (ok == true) {
@@ -354,10 +357,10 @@ class _CatalogPageState extends State<CatalogPage> {
         // Keep the original catalog untouched until its backup is verified.
         await db.from('phone_catalog_repair_staging_20261226')
             .insert(newPhone);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ফোন ক্যাটালগে যোগ হয়েছে।')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Phone added to catalog.')));
         await loadPhones();
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ফোন যোগ করা যায়নি: $e')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ফোন Could not add: $e')));
       }
     }
     brand.dispose(); model.dispose(); date.dispose(); chipset.dispose(); display.dispose(); memory.dispose(); source.dispose();
@@ -383,49 +386,49 @@ class _CatalogPageState extends State<CatalogPage> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-        title: const Text('ফোনের তথ্য ও ছবি সম্পাদনা'),
+        title: const Text('Edit Phone Details and Image'),
         content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: brand, decoration: const InputDecoration(labelText: 'ব্র্যান্ড')),
-            TextField(controller: model, decoration: const InputDecoration(labelText: 'মডেল')),
-            TextField(controller: date, decoration: const InputDecoration(labelText: 'মুক্তির তারিখ (YYYY-MM-DD)')),
-            TextField(controller: chipset, decoration: const InputDecoration(labelText: 'চিপসেট')),
-            TextField(controller: display, decoration: const InputDecoration(labelText: 'ডিসপ্লে')),
-            TextField(controller: camera, decoration: const InputDecoration(labelText: 'ক্যামেরা')),
-            TextField(controller: battery, decoration: const InputDecoration(labelText: 'ব্যাটারি')),
-            TextField(controller: imageUrl, decoration: const InputDecoration(labelText: 'ছবির URL (ঐচ্ছিক)')),
+            TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
+            TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
+            TextField(controller: date, decoration: const InputDecoration(labelText: 'Release Date (YYYY-MM-DD)')),
+            TextField(controller: chipset, decoration: const InputDecoration(labelText: 'Chipset')),
+            TextField(controller: display, decoration: const InputDecoration(labelText: 'Display')),
+            TextField(controller: camera, decoration: const InputDecoration(labelText: 'Camera')),
+            TextField(controller: battery, decoration: const InputDecoration(labelText: 'Battery')),
+            TextField(controller: imageUrl, decoration: const InputDecoration(labelText: 'Image URL (optional)')),
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(
               onPressed: () async {
                 final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
                 if (picked != null) setDialog(() => selectedImage = picked);
               },
               icon: const Icon(Icons.photo_library_outlined),
-              label: Text(selectedImage == null ? 'গ্যালারি থেকে নতুন ছবি বাছুন' : 'নতুন ছবি বাছাই হয়েছে'),
+              label: Text(selectedImage == null ? 'Choose a New Image from Gallery' : 'New Image Selected'),
             )),
             TextField(controller: specs, minLines: 4, maxLines: 10,
               decoration: const InputDecoration(
-                labelText: 'অতিরিক্ত স্পেসিফিকেশন (JSON)',
+                labelText: 'Additional Specifications (JSON)',
                 hintText: '{"RAM":"8GB","ROM":"256GB"}',
                 border: OutlineInputBorder(),
               )),
             const SizedBox(height: 6),
-            const Text('ছবি আপলোডের আগে সেটি ব্যবহারের অধিকার আপনার আছে নিশ্চিত করুন।',
+            const Text('Confirm that you have the rights to use an image before uploading it.',
               style: TextStyle(fontSize: 11, color: Colors.grey)),
           ],
         ))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('পরিবর্তন সংরক্ষণ')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('পরিবর্তন Save')),
         ],
       )),
     );
     if (ok == true) {
       try {
         if (brand.text.trim().isEmpty || model.text.trim().isEmpty) {
-          throw Exception('ব্র্যান্ড ও মডেল খালি রাখা যাবে না।');
+          throw Exception('Brand ও Model খালি রাখা যাবে না।');
         }
         final decoded = jsonDecode(specs.text.trim().isEmpty ? '{}' : specs.text.trim());
-        if (decoded is! Map) throw const FormatException('স্পেসিফিকেশন JSON অবজেক্ট হতে হবে');
+        if (decoded is! Map) throw const FormatException('Specifications must be a JSON object.');
         String? finalImageUrl = imageUrl.text.trim().isEmpty ? null : imageUrl.text.trim();
         if (selectedImage != null) {
           final bytes = await selectedImage!.readAsBytes();
@@ -440,7 +443,7 @@ class _CatalogPageState extends State<CatalogPage> {
             ? phone['released_date']?.toString()
             : DateTime.parse(date.text.trim()).toIso8601String().substring(0,10);
         if (releasedDate == null || releasedDate.isEmpty) {
-          throw Exception('মুক্তির তারিখ দিতে হবে।');
+          throw Exception('Release date is required.');
         }
         await db.from('phone_catalog_repair_staging_20261226').update({
           'brand': brand.text.trim(),
@@ -455,11 +458,11 @@ class _CatalogPageState extends State<CatalogPage> {
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         }).eq('id', phone['id']);
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ফোনের তথ্য ও ছবি আপডেট হয়েছে।')));
+          const SnackBar(content: Text('Phone details and image updated.')));
         await loadPhones();
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('আপডেট করা যায়নি: $e')));
+          SnackBar(content: Text('Update failed: $e')));
       }
     }
     for (final c in [brand,model,date,chipset,display,camera,battery,imageUrl,specs]) { c.dispose(); }
@@ -468,14 +471,14 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<void> _exportCatalogBackup() async {
     if (!appAdminSession) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('শুধু অ্যাডমিন ব্যাকআপ নিতে পারবেন।')));
+        const SnackBar(content: Text('Only administrators can create backups.')));
       return;
     }
     setState(() => _exportingBackup = true);
     try {
       final response = await db.functions.invoke('export-phone-catalog-backup', body: {});
       if (response.status != 200) {
-        throw Exception(response.data?.toString() ?? 'ব্যাকআপ তৈরি হয়নি');
+        throw Exception(response.data?.toString() ?? 'Backup could not be created');
       }
       final data = Map<String, dynamic>.from(response.data as Map);
       final directory = await getTemporaryDirectory();
@@ -487,13 +490,13 @@ class _CatalogPageState extends State<CatalogPage> {
       await Share.shareXFiles(
         [XFile(originalFile.path), XFile(stagingFile.path)],
         subject: 'Hasan Technology phone catalog backups',
-        text: 'মূল ক্যাটালগ: ${data['phone_catalog_rows']}টি • মেরামতের ক্যাটালগ: ${data['staging_rows']}টি',
+        text: 'Main catalog: ${data['phone_catalog_rows']} rows • Repair catalog: ${data['staging_rows']}টি',
       );
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('দুটি CSV ব্যাকআপ তৈরি হয়েছে। Share মেনু থেকে Downloads/Drive-এ সেভ করুন।')));
+        const SnackBar(content: Text('Two CSV backups were created. Save them to Downloads or Drive from the Share menu.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ব্যাকআপ তৈরি করতে সমস্যা: $e')));
+        SnackBar(content: Text('Backup error: $e')));
     } finally {
       if (mounted) setState(() => _exportingBackup = false);
     }
@@ -502,7 +505,7 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<void> _migratePhoneImages() async {
     if (!appAdminSession) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('শুধু অ্যাডমিন এই কাজটি করতে পারবেন।')));
+        const SnackBar(content: Text('Only administrators can perform this action.')));
       return;
     }
     setState(() => _migratingImages = true);
@@ -514,7 +517,7 @@ class _CatalogPageState extends State<CatalogPage> {
           body: {'offset': offset, 'limit': 25},
         );
         if (response.status != 200) {
-          throw Exception(response.data?.toString() ?? 'ছবি সংরক্ষণ ব্যর্থ');
+          throw Exception(response.data?.toString() ?? 'ছবি Save ব্যর্থ');
         }
         final result = Map<String, dynamic>.from(response.data as Map);
         stored += (result['stored'] as num?)?.toInt() ?? 0;
@@ -524,10 +527,10 @@ class _CatalogPageState extends State<CatalogPage> {
       }
       await loadPhones();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Supabase-এ সংরক্ষিত: $stored টি • অনুমোদিত নয়/বাদ: $skipped টি • ব্যর্থ: $failed টি')));
+        SnackBar(content: Text('Stored in Supabase: $stored • Not approved/skipped: $skipped • Failed: $failed টি')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ছবি সংরক্ষণে সমস্যা: $e')));
+        SnackBar(content: Text('ছবি Saveে সমস্যা: $e')));
     } finally {
       if (mounted) setState(() => _migratingImages = false);
     }
@@ -557,11 +560,11 @@ class _CatalogPageState extends State<CatalogPage> {
                 child: Image.network(
                   p['image_url'].toString(),
                   width: double.infinity,
-                  height: 220,
+                  height: 190,
                   fit: BoxFit.contain,
                   loadingBuilder: (context, child, progress) => progress == null
                     ? child
-                    : const SizedBox(height: 220, child: Center(child: CircularProgressIndicator())),
+                    : const SizedBox(height: 190, child: Center(child: CircularProgressIndicator())),
                   errorBuilder: (_, __, ___) => Container(
                     height: 120,
                     alignment: Alignment.center,
@@ -575,20 +578,20 @@ class _CatalogPageState extends State<CatalogPage> {
             Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            if (p['chipset'] != null) Text('চিপসেট: ${p['chipset']}'),
-            if (p['display'] != null) Text('ডিসপ্লে: ${p['display']}'),
-            if (p['camera'] != null) Text('ক্যামেরা: ${p['camera']}'),
-            if (p['battery'] != null) Text('ব্যাটারি: ${p['battery']}'),
+            if (p['chipset'] != null) Text('Chipset: ${p['chipset']}'),
+            if (p['display'] != null) Text('Display: ${p['display']}'),
+            if (p['camera'] != null) Text('Camera: ${p['camera']}'),
+            if (p['battery'] != null) Text('Battery: ${p['battery']}'),
             const Divider(height: 24),
-            const Text('RAM ও ROM ভ্যারিয়েন্ট অনুযায়ী বাংলাদেশি দাম',
+            const Text('Bangladesh Prices by RAM/ROM Variant',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             if (variants.isEmpty)
               const Padding(padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('এই মডেলের RAM/ROM অনুযায়ী দাম এখনো যোগ করা হয়নি।')),
+                child: Text('এই Modelের RAM/ROM অনুযায়ী দাম এখনো যোগ করা হয়নি।')),
             if (variants.isNotEmpty) ...[
               DropdownButtonFormField<String>(
                 value: selected,
-                decoration: const InputDecoration(labelText: 'RAM / ROM ভ্যারিয়েন্ট'),
+                decoration: const InputDecoration(labelText: 'RAM / ROM Variant'),
                 items: variants.map((v) => DropdownMenuItem<String>(
                   value: v['id'].toString(),
                   child: Text('${v['ram_gb']}GB RAM / ${v['storage_gb']}GB ROM'),
@@ -597,18 +600,18 @@ class _CatalogPageState extends State<CatalogPage> {
               ),
               const SizedBox(height: 12),
               if (current != null) ...[
-                _priceLine('অফিসিয়াল দাম', current['official_price_bdt']),
-                _priceLine('আনঅফিসিয়াল দাম', current['unofficial_price_bdt']),
+                _priceLine('Official Price', current['official_price_bdt']),
+                _priceLine('আনOfficial Price', current['unofficial_price_bdt']),
                 if (current['official_checked_at'] != null)
-                  Text('অফিসিয়াল দাম যাচাই: ${current['official_checked_at']}',
+                  Text('Official Price যাচাই: ${current['official_checked_at']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 if (current['unofficial_checked_at'] != null)
-                  Text('আনঅফিসিয়াল দাম যাচাই: ${current['unofficial_checked_at']}',
+                  Text('আনOfficial Price যাচাই: ${current['unofficial_checked_at']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 if ((current['official_source_url'] ?? '').toString().isNotEmpty)
-                  SelectableText('অফিসিয়াল সূত্র: ${current['official_source_url']}'),
+                  SelectableText('Official Source: ${current['official_source_url']}'),
                 if ((current['unofficial_source_url'] ?? '').toString().isNotEmpty)
-                  SelectableText('আনঅফিসিয়াল সূত্র: ${current['unofficial_source_url']}'),
+                  SelectableText('আনOfficial Source: ${current['unofficial_source_url']}'),
               ],
             ],
             if (isAdmin) ...[
@@ -621,7 +624,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   _showPhoneDetails(p);
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('নতুন RAM/ROM ভ্যারিয়েন্ট যোগ করুন'),
+                label: const Text('Add RAM/ROM Variant'),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
@@ -632,12 +635,12 @@ class _CatalogPageState extends State<CatalogPage> {
                   _showPhoneDetails(p);
                 },
                 icon: const Icon(Icons.price_change),
-                label: const Text('এই ভ্যারিয়েন্টের দাম যোগ / পরিবর্তন'),
+                label: const Text('Add / Edit This Variant's Price'),
               ),
             ],
-            if (p['source_url'] != null) SelectableText('স্পেসিফিকেশনের সূত্র: ${p['source_url']}'),
+            if (p['source_url'] != null) SelectableText('Specifications Source: ${p['source_url']}'),
             const SizedBox(height: 8),
-            const Text('দাম দোকান ও স্টকভেদে বদলাতে পারে। কেনার আগে বিক্রেতার কাছে নিশ্চিত করুন।',
+            const Text('দাম দোকান ও Stockভেদে বদলাতে পারে। কেনার আগে বিক্রেতার কাছে নিশ্চিত করুন।',
               style: TextStyle(fontSize: 12, color: Colors.grey)),
           ]),
         ));
@@ -649,7 +652,7 @@ class _CatalogPageState extends State<CatalogPage> {
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
       Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-      Text(value == null ? 'দাম পাওয়া যায়নি' : '৳ ${value.toString()}',
+      Text(value == null ? 'Price unavailable' : '৳ ${value.toString()}',
         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: blue)),
     ]),
   );
@@ -662,18 +665,18 @@ class _CatalogPageState extends State<CatalogPage> {
     final officialUrl = TextEditingController(text: old?['official_source_url']?.toString() ?? '');
     final unofficialUrl = TextEditingController(text: old?['unofficial_source_url']?.toString() ?? '');
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('RAM/ROM অনুযায়ী দাম সেট করুন'),
+      title: const Text('Set Price by RAM/ROM'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: ram, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RAM (GB)')),
         TextField(controller: rom, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ROM / Storage (GB)')),
-        TextField(controller: official, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'অফিসিয়াল দাম (৳)')),
-        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'আনঅফিসিয়াল দাম (৳)')),
-        TextField(controller: officialUrl, decoration: const InputDecoration(labelText: 'অফিসিয়াল দামের সূত্র URL')),
-        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'আনঅফিসিয়াল দামের সূত্র URL')),
+        TextField(controller: official, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'অফিসিয়াল Price (BDT)')),
+        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'আনঅফিসিয়াল Price (BDT)')),
+        TextField(controller: officialUrl, decoration: const InputDecoration(labelText: 'Official Priceের সূত্র URL')),
+        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'আনOfficial Priceের সূত্র URL')),
       ])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সংরক্ষণ')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
       ],
     ));
     if (ok == true) {
@@ -691,10 +694,10 @@ class _CatalogPageState extends State<CatalogPage> {
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         }, onConflict: 'phone_id,ram_gb,storage_gb');
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ভ্যারিয়েন্টের দাম সংরক্ষণ হয়েছে।')));
+          const SnackBar(content: Text('ভ্যারিয়েন্টের দাম Save হয়েছে।')));
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('দাম সংরক্ষণ হয়নি: $e')));
+          SnackBar(content: Text('দাম Save হয়নি: $e')));
       }
     }
     ram.dispose(); rom.dispose(); official.dispose(); unofficial.dispose();
@@ -704,21 +707,21 @@ class _CatalogPageState extends State<CatalogPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     floatingActionButton: appAdminSession
-      ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('নতুন ফোন যোগ করুন'))
+      ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('Add New Phone'))
       : null,
     appBar: AppBar(
-      title: const Text('বিশ্বের সব ব্র্যান্ডের ফোন'),
+      title: const Text('বিশ্বের সব Brandের ফোন'),
       actions: [
       if (appAdminSession) ...[
         IconButton(
-          tooltip: 'মূল ও মেরামতের ক্যাটালগ CSV ব্যাকআপ',
+          tooltip: 'Backup Main and Repair Catalogs (CSV)',
           onPressed: _exportingBackup ? null : _exportCatalogBackup,
           icon: _exportingBackup
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
             : const Icon(Icons.backup_outlined),
         ),
         IconButton(
-          tooltip: 'ব্যবহারের অনুমতি যাচাই করা ছবিগুলো Supabase-এ সংরক্ষণ',
+          tooltip: 'ব্যবহারের অনুমতি যাচাই করা ছবিগুলো Supabase-এ Save',
           onPressed: _migratingImages ? null : _migratePhoneImages,
           icon: _migratingImages
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
@@ -736,7 +739,7 @@ class _CatalogPageState extends State<CatalogPage> {
           TextField(
             onChanged: (v) => setState(() => search = v),
             decoration: const InputDecoration(
-              hintText: 'ব্র্যান্ড বা মডেল খুঁজুন',
+              hintText: 'Brand বা Model খুঁজুন',
               prefixIcon: Icon(Icons.search),
               filled: true,
               border: OutlineInputBorder(),
@@ -745,26 +748,26 @@ class _CatalogPageState extends State<CatalogPage> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: brand,
-            decoration: const InputDecoration(labelText: 'ব্র্যান্ড বাছাই', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Brand বাছাই', border: OutlineInputBorder()),
             items: [
-              const DropdownMenuItem<String>(value: null, child: Text('সব ব্র্যান্ড')),
+              const DropdownMenuItem<String>(value: null, child: Text('সব Brand')),
               ...brands.map((b) => DropdownMenuItem<String>(value: b, child: Text(b))),
             ],
             onChanged: (v) => setState(() => brand = v),
           ),
           const SizedBox(height: 12),
-          Text('২৬ ডিসেম্বর ২০২৪ – ২৬ ডিসেম্বর ২০২৬ • মোট ${filtered.length}টি ফোন',
+          Text('Dec 26, 2024 – Dec 26, 2026 • Total ${filtered.length} phones',
             style: const TextStyle(fontWeight: FontWeight.w600)),
           if (loading) const Padding(
             padding: EdgeInsets.all(30),
             child: Center(child: CircularProgressIndicator()),
           ),
           if (!loading && error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text('ক্যাটালগ লোড হয়নি: $error')),
+            Padding(padding: const EdgeInsets.all(16), child: Text('Catalog failed to load: $error')),
           if (!loading && error == null && filtered.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('এই সময়ের ফোনের ডেটা এখনো যোগ করা হয়নি। ডেটা যোগ হলে এখানে সব ব্র্যান্ডের ফোন দেখা যাবে।')),
+              child: Center(child: Text('এই সময়ের ফোনের ডেটা এখনো যোগ করা হয়নি। ডেটা যোগ হলে এখানে সব Brandের ফোন দেখা যাবে।')),
             ),
           ...filtered.map((p) => Card(
             color: Colors.white,
@@ -774,18 +777,18 @@ class _CatalogPageState extends State<CatalogPage> {
                     borderRadius: BorderRadius.circular(8),
                     child: Image.network(
                       p['image_url'].toString(),
-                      width: 52, height: 58, fit: BoxFit.cover,
+                      width: 104, height: 72, fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => const Icon(Icons.phone_android),
                     ),
                   )
                 : const CircleAvatar(child: Icon(Icons.phone_android)),
               title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('মুক্তির তারিখ: ${p['released_date'] ?? 'তথ্য নেই'}'),
+              subtitle: Text('Release Date: ${p['released_date'] ?? 'Not available'}'),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (appAdminSession)
                   IconButton(
-                    tooltip: 'ফোনের তথ্য/ছবি সম্পাদনা',
+                    tooltip: 'Edit Phone Details/Image',
                     icon: const Icon(Icons.edit_outlined, color: blue),
                     onPressed: () => _editCatalogPhone(p),
                   ),
