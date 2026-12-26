@@ -242,7 +242,8 @@ class _CatalogPageState extends State<CatalogPage> {
     await showModalBottomSheet(
       context: context, isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
-        final current = variants.where((v) => v['id'].toString() == selected).firstOrNull;
+        Map<String, dynamic>? current;
+        for (final v in variants) { if (v['id'].toString() == selected) { current = v; break; } }
         final isAdmin = db.auth.currentUser?.email?.toLowerCase() == adminEmail;
         return SafeArea(child: Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
