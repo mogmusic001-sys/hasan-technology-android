@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -14,7 +15,16 @@ const blue = Color(0xFF1769AA);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
-  appAdminSession = Supabase.instance.client.auth.currentSession != null;
+  appAdminSession = false;
+  if (Supabase.instance.client.auth.currentUser != null) {
+    try {
+      appAdminSession = await Supabase.instance.client.rpc('is_app_admin') == true;
+      if (!appAdminSession) await Supabase.instance.client.auth.signOut();
+    } catch (_) {
+      appAdminSession = false;
+      await Supabase.instance.client.auth.signOut();
+    }
+  }
   runApp(const HasanTechnologyApp());
 }
 final db = Supabase.instance.client;
@@ -40,7 +50,18 @@ class _ShopPageState extends State<ShopPage> {
   bool loading = true;
   String search = '';
   int _selectedTab = 0;
-  @override void initState() { super.initState(); load(); }
+  late final StreamSubscription<AuthState> _authSubscription;
+  @override void initState() {
+    super.initState();
+    _authSubscription = db.auth.onAuthStateChange.listen((event) {
+      if (event.event == AuthChangeEvent.signedOut) {
+        appAdminSession = false;
+        if (mounted) setState(() {});
+      }
+    });
+    load();
+  }
+  @override void dispose() { _authSubscription.cancel(); super.dispose(); }
   Future<void> load() async {
     setState(() => loading = true);
     try {
@@ -77,7 +98,10 @@ class _ShopPageState extends State<ShopPage> {
       ]),
       actions: [
         IconButton(tooltip: 'Full Phone Catalog', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
-        IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
+        if (appAdminSession && db.auth.currentUser != null)
+          IconButton(tooltip: 'Admin logout', icon: const Icon(Icons.logout_rounded), onPressed: adminLogout)
+        else
+          IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
       ],
     ),
@@ -97,15 +121,19 @@ class _ShopPageState extends State<ShopPage> {
       const SizedBox(height: 18),
       const Text('SHOP BY CATEGORY', style: TextStyle(fontSize: 13, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
       const SizedBox(height: 10),
-      SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, children: [
-        _categoryShortcut('Phones', Icons.phone_iphone_rounded),
-        _categoryShortcut('Tablets', Icons.tablet_mac_rounded),
-        _categoryShortcut('Laptops', Icons.laptop_mac_rounded),
-        _categoryShortcut('Audio', Icons.headphones_rounded),
-        _categoryShortcut('Wearables', Icons.watch_rounded),
-        _categoryShortcut('Accessories', Icons.cable_rounded),
-        _categoryShortcut('Appliances', Icons.kitchen_rounded),
-      ])),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Wrap(
+        spacing: 12, runSpacing: 12, alignment: WrapAlignment.start,
+        children: [
+          _categoryShortcut('Phones', Icons.phone_iphone_rounded),
+          _categoryShortcut('Tablets', Icons.tablet_mac_rounded),
+          _categoryShortcut('Laptops', Icons.laptop_mac_rounded),
+          _categoryShortcut('Audio', Icons.headphones_rounded),
+          _categoryShortcut('Wearables', Icons.watch_rounded),
+          _categoryShortcut('Accessories', Icons.cable_rounded),
+          _categoryShortcut('Appliances', Icons.kitchen_rounded),
+        ],
+      )),
+      const SizedBox(height: 16),
       const SizedBox(height: 16),
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFFDDEEFF), Color(0xFFF0F7FF)])), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Find Your Next Phone', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: blue)),
@@ -187,7 +215,7 @@ class _ShopPageState extends State<ShopPage> {
   );
 
 
-  Widget _categoryShortcut(String label, IconData icon) => SizedBox(width: 78, child: InkWell(
+  Widget _categoryShortcut(String label, IconData icon) => SizedBox(width: 88, child: InkWell(
     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => label == 'Appliances'
       ? const ReferenceSectionPage(title: 'Home Appliances', subtitle: 'Explore home appliance categories and products.', icon: Icons.kitchen_rounded)
       : const CatalogPage())),
@@ -198,6 +226,17 @@ class _ShopPageState extends State<ShopPage> {
       Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF536273))),
     ]),
   ));
+
+  Future<void> adminLogout() async {
+    try {
+      await db.auth.signOut();
+      appAdminSession = false;
+      if (mounted) {
+        setState(() {});
+        msg('Admin logged out. Editing is disabled.');
+      }
+    } catch (_) { if (mounted) msg('Could not log out. Please try again.'); }
+  }
 
   Future<void> adminLogin() async {
     final email = TextEditingController();
@@ -219,6 +258,7 @@ class _ShopPageState extends State<ShopPage> {
             if (allowed != true) { await db.auth.signOut(); appAdminSession = false; msg('This email is not authorized as an administrator.'); return; }
             appAdminSession = true;
             if (!mounted) return;
+            setState(() {});
             Navigator.pop(ctx);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPage()));
           } on AuthException catch (e) { msg(e.message); }
@@ -319,7 +359,9 @@ class _AdminPageState extends State<AdminPage> {
         IconButton(tooltip: 'Sign Out', onPressed: () async { appAdminSession = false; await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout_rounded)),
       ],
     ),
-    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('Add Product')),
+    floatingActionButton: (appAdminSession && db.auth.currentUser != null)
+      ? FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('Add Product'))
+      : null,
     body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
       onRefresh: refresh,
       child: ListView(padding: const EdgeInsets.all(14), children: [
@@ -352,7 +394,9 @@ class _AdminPageState extends State<AdminPage> {
               : Container(width: 52, height: 58, decoration: BoxDecoration(color: const Color(0xFFF1F4F7), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.phone_android_rounded, color: Color(0xFF8292A1))),
             title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
             subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text('BDT ${p['price'] ?? 0}  •  Stock ${p['stock_quantity'] ?? 0}', style: const TextStyle(fontSize: 11, color: Color(0xFF718092)))),
-            trailing: IconButton(tooltip: 'Delete product', icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), onPressed: () => remove(p)),
+            trailing: (appAdminSession && db.auth.currentUser != null)
+              ? IconButton(tooltip: 'Delete product', icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), onPressed: () => remove(p))
+              : null,
           ),
         )),
         const SizedBox(height: 70),
