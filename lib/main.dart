@@ -230,6 +230,55 @@ class _CatalogPageState extends State<CatalogPage> {
   }).toList();
 
 
+  Future<void> _addCatalogPhone() async {
+    final brand = TextEditingController(), model = TextEditingController();
+    final date = TextEditingController(text: DateTime.now().toIso8601String().substring(0,10));
+    final chipset = TextEditingController(), display = TextEditingController();
+    final memory = TextEditingController(text: '8/128, 8/256');
+    final source = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('ক্যাটালগে নতুন ফোন যোগ করুন'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: brand, decoration: const InputDecoration(labelText: 'ব্র্যান্ড')),
+        TextField(controller: model, decoration: const InputDecoration(labelText: 'মডেল')),
+        TextField(controller: date, decoration: const InputDecoration(labelText: 'মুক্তির তারিখ (YYYY-MM-DD)')),
+        TextField(controller: chipset, decoration: const InputDecoration(labelText: 'চিপসেট')),
+        TextField(controller: display, decoration: const InputDecoration(labelText: 'ডিসপ্লে')),
+        TextField(controller: memory, decoration: const InputDecoration(labelText: 'RAM/ROM (যেমন 8/128,12/256)')),
+        TextField(controller: source, decoration: const InputDecoration(labelText: 'তথ্যসূত্র URL')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সংরক্ষণ')),
+      ],
+    ));
+    if (ok == true) {
+      try {
+        final variants = memory.text.split(',').map((entry) {
+          final parts = entry.trim().split('/');
+          if (parts.length != 2) throw FormatException('RAM/ROM format');
+          return {'ram_gb': int.parse(parts[0].trim()), 'storage_gb': int.parse(parts[1].trim())};
+        }).toList();
+        final d = DateTime.parse(date.text.trim()).toIso8601String().substring(0,10);
+        await db.from('phone_catalog').insert({
+          'brand': brand.text.trim(), 'model': model.text.trim(),
+          'announced_date': d, 'released_date': d, 'release_status': 'released',
+          'chipset': chipset.text.trim().isEmpty ? null : chipset.text.trim(),
+          'display': display.text.trim().isEmpty ? null : display.text.trim(),
+          'memory_options': variants, 'specifications': <String,dynamic>{},
+          'source_name': 'Admin entered',
+          'source_url': source.text.trim().isEmpty ? null : source.text.trim(),
+          'country_availability': 'Bangladesh',
+        });
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ফোন ক্যাটালগে যোগ হয়েছে।')));
+        await loadPhones();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ফোন যোগ করা যায়নি: $e')));
+      }
+    }
+    brand.dispose(); model.dispose(); date.dispose(); chipset.dispose(); display.dispose(); memory.dispose(); source.dispose();
+  }
+
   Future<void> _showPhoneDetails(Map<String, dynamic> p) async {
     List<Map<String, dynamic>> variants = [];
     try {
@@ -289,6 +338,17 @@ class _CatalogPageState extends State<CatalogPage> {
             ],
             if (isAdmin) ...[
               const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await _editVariantPrice(p, null);
+                  if (!mounted) return;
+                  Navigator.pop(ctx);
+                  _showPhoneDetails(p);
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('নতুন RAM/ROM ভ্যারিয়েন্ট যোগ করুন'),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: () async {
                   await _editVariantPrice(p, current);
@@ -368,6 +428,9 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    floatingActionButton: db.auth.currentUser?.email?.toLowerCase() == adminEmail
+      ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('নতুন ফোন যোগ করুন'))
+      : null,
     appBar: AppBar(
       title: const Text('বিশ্বের সব ব্র্যান্ডের ফোন'),
       actions: [IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh))],
