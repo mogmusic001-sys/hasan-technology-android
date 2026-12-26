@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const supabaseUrl = 'https://krginzqakksvjmgokjep.supabase.co';
@@ -221,6 +225,7 @@ class _CatalogPageState extends State<CatalogPage> {
   String? brand;
   String? error;
   bool _migratingImages = false;
+  bool _exportingBackup = false;
 
   @override
   void initState() {
@@ -311,6 +316,40 @@ class _CatalogPageState extends State<CatalogPage> {
       }
     }
     brand.dispose(); model.dispose(); date.dispose(); chipset.dispose(); display.dispose(); memory.dispose(); source.dispose();
+  }
+
+  Future<void> _exportCatalogBackup() async {
+    if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('শুধু অ্যাডমিন ব্যাকআপ নিতে পারবেন।')));
+      return;
+    }
+    setState(() => _exportingBackup = true);
+    try {
+      final response = await db.functions.invoke('export-phone-catalog-backup', body: {});
+      if (response.status != 200) {
+        throw Exception(response.data?.toString() ?? 'ব্যাকআপ তৈরি হয়নি');
+      }
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final directory = await getTemporaryDirectory();
+      final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+      final originalFile = File('${directory.path}/phone_catalog_backup_$stamp.csv');
+      final stagingFile = File('${directory.path}/phone_catalog_staging_backup_$stamp.csv');
+      await originalFile.writeAsString(data['phone_catalog_csv'] as String, encoding: utf8, flush: true);
+      await stagingFile.writeAsString(data['staging_csv'] as String, encoding: utf8, flush: true);
+      await Share.shareXFiles(
+        [XFile(originalFile.path), XFile(stagingFile.path)],
+        subject: 'Hasan Technology phone catalog backups',
+        text: 'মূল ক্যাটালগ: ${data['phone_catalog_rows']}টি • মেরামতের ক্যাটালগ: ${data['staging_rows']}টি',
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('দুটি CSV ব্যাকআপ তৈরি হয়েছে। Share মেনু থেকে Downloads/Drive-এ সেভ করুন।')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ব্যাকআপ তৈরি করতে সমস্যা: $e')));
+    } finally {
+      if (mounted) setState(() => _exportingBackup = false);
+    }
   }
 
   Future<void> _migratePhoneImages() async {
@@ -523,7 +562,14 @@ class _CatalogPageState extends State<CatalogPage> {
     appBar: AppBar(
       title: const Text('বিশ্বের সব ব্র্যান্ডের ফোন'),
       actions: [
-      if (db.auth.currentUser?.email?.toLowerCase() == adminEmail)
+      if (db.auth.currentUser?.email?.toLowerCase() == adminEmail) ...[
+        IconButton(
+          tooltip: 'মূল ও মেরামতের ক্যাটালগ CSV ব্যাকআপ',
+          onPressed: _exportingBackup ? null : _exportCatalogBackup,
+          icon: _exportingBackup
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.backup_outlined),
+        ),
         IconButton(
           tooltip: 'অনুমোদিত অফিসিয়াল ছবিগুলো Supabase-এ সংরক্ষণ',
           onPressed: _migratingImages ? null : _migratePhoneImages,
@@ -531,6 +577,7 @@ class _CatalogPageState extends State<CatalogPage> {
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
             : const Icon(Icons.cloud_upload_outlined),
         ),
+      ],
       IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh)),
     ],
     ),
