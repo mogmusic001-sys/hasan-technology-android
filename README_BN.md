@@ -13,3 +13,7 @@ Supabase project URL ও publishable key `lib/main.dart`-এ configured. Databas
 Admin email: `mogmusic001@gmail.com`. Supabase Auth-এ এই ইমেইলের user তৈরি/verify করতে হবে। Admin access-এর RLS policy-ও Supabase-এ সঠিকভাবে configure থাকতে হবে.
 
 This is an MVP starter. Online order checkout, payment gateway verification, shipping workflow and production security review are not yet complete.
+
+
+## ক্যাটালগ আপডেট
+বাংলাদেশের বাজারদর, অফিসিয়াল/আনঅফিসিয়াল মূল্য এবং RAM/ROM ভ্যারিয়েন্টভিত্তিক মূল্য পরিচালনা যুক্ত করা হয়েছে।
