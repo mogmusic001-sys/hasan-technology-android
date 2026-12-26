@@ -38,6 +38,7 @@ class _ShopPageState extends State<ShopPage> {
   List<Map<String,dynamic>> catalogPreview = [];
   bool loading = true;
   String search = '';
+  int _selectedTab = 0;
   @override void initState() { super.initState(); load(); }
   Future<void> load() async {
     setState(() => loading = true);
@@ -119,6 +120,41 @@ class _ShopPageState extends State<ShopPage> {
         ])))),
       ))),
     ])),
+    bottomNavigationBar: NavigationBar(
+      backgroundColor: Colors.white,
+      selectedIndex: _selectedTab,
+      onDestinationSelected: (index) {
+        setState(() => _selectedTab = index);
+        if (index == 0) return;
+        if (index == 1) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()));
+        } else if (index == 2) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
+            title: 'Shopping Cart', subtitle: 'Your selected products will appear here.',
+            icon: Icons.shopping_cart_outlined,)));
+        } else if (index == 3) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
+            title: 'Clips', subtitle: 'Product videos and short reviews will appear here.',
+            icon: Icons.play_circle_outline,)));
+        } else if (index == 4) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
+            title: 'Home Appliances', subtitle: 'Home appliance categories and products will be organized here.',
+            icon: Icons.kitchen_outlined,)));
+        } else if (index == 5) {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
+            title: 'Account', subtitle: 'Sign-in, orders, saved items and support.',
+            icon: Icons.person_outline,)));
+        }
+      },
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.category_outlined), selectedIcon: Icon(Icons.category), label: 'Category'),
+        NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), label: 'Cart'),
+        NavigationDestination(icon: Icon(Icons.play_circle_outline), label: 'Clips'),
+        NavigationDestination(icon: Icon(Icons.kitchen_outlined), label: 'Appliances'),
+        NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
+      ],
+    ),
   );
 
   Future<void> adminLogin() async {
@@ -150,6 +186,30 @@ class _ShopPageState extends State<ShopPage> {
     ));
     email.dispose(); pass.dispose();
   }
+}
+
+class ReferenceSectionPage extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  const ReferenceSectionPage({super.key, required this.title, required this.subtitle, required this.icon});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Center(child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 88, height: 88,
+          decoration: BoxDecoration(color: blue.withValues(alpha: 0.08), shape: BoxShape.circle),
+          child: Icon(icon, size: 42, color: blue)),
+        const SizedBox(height: 18),
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+      ]),
+    )),
+  );
 }
 
 class AdminPage extends StatefulWidget {
