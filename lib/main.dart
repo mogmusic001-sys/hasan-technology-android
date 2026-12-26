@@ -297,6 +297,27 @@ class _CatalogPageState extends State<CatalogPage> {
         return SafeArea(child: Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
           child: ListView(shrinkWrap: true, children: [
+            if (p['image_url'] != null && p['image_url'].toString().trim().isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.network(
+                  p['image_url'].toString(),
+                  width: double.infinity,
+                  height: 220,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (context, child, progress) => progress == null
+                    ? child
+                    : const SizedBox(height: 220, child: Center(child: CircularProgressIndicator())),
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 120,
+                    alignment: Alignment.center,
+                    color: const Color(0xFFF1F4F8),
+                    child: const Icon(Icons.phone_android, size: 54, color: Colors.grey),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
