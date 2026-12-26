@@ -806,100 +806,86 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: appAdminSession
-      ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('Add New Phone'))
-      : null,
-    appBar: AppBar(
-      title: const Text('Phones from All Brands'),
-      actions: [
-      if (appAdminSession) ...[
-        IconButton(
-          tooltip: 'Backup Main and Repair Catalogs (CSV)',
-          onPressed: _exportingBackup ? null : _exportCatalogBackup,
-          icon: _exportingBackup
-            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.backup_outlined),
-        ),
-        IconButton(
-          tooltip: 'Store Rights-Verified Images in Supabase',
-          onPressed: _migratingImages ? null : _migratePhoneImages,
-          icon: _migratingImages
-            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.cloud_upload_outlined),
-        ),
-      ],
-      IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh)),
-    ],
-    ),
-    body: RefreshIndicator(
-      onRefresh: loadPhones,
-      child: ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          TextField(
-            onChanged: (v) => setState(() => search = v),
-            decoration: const InputDecoration(
-              hintText: 'Search by brand or model',
-              prefixIcon: Icon(Icons.search),
-              filled: true,
-              border: OutlineInputBorder(),
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F6F8),
+      floatingActionButton: appAdminSession
+        ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('Add New Phone'))
+        : null,
+      appBar: AppBar(
+        backgroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0,
+        title: const Text('Smartphone Catalog', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF14243A))),
+        actions: [
+          if (appAdminSession) ...[
+            IconButton(tooltip: 'Backup Catalogs', onPressed: _exportingBackup ? null : _exportCatalogBackup,
+              icon: _exportingBackup ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.backup_outlined)),
+            IconButton(tooltip: 'Store Rights-Verified Images', onPressed: _migratingImages ? null : _migratePhoneImages,
+              icon: _migratingImages ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_upload_outlined)),
+          ],
+          IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh_rounded)),
+        ],
+      ),
+      body: RefreshIndicator(onRefresh: loadPhones, child: CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(onChanged: (v) => setState(() => search = v),
+            decoration: InputDecoration(hintText: 'Search by brand or model', prefixIcon: const Icon(Icons.search_rounded),
+              filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: brand,
-            decoration: const InputDecoration(labelText: 'Select Brand', border: OutlineInputBorder()),
-            items: [
-              const DropdownMenuItem<String>(value: null, child: Text('All Brands')),
-              ...brands.map((b) => DropdownMenuItem<String>(value: b, child: Text(b))),
-            ],
+            decoration: InputDecoration(labelText: 'Filter by Brand', filled: true, fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
+            items: [const DropdownMenuItem<String>(value: null, child: Text('All Brands')),
+              ...brands.map((b) => DropdownMenuItem<String>(value: b, child: Text(b)))],
             onChanged: (v) => setState(() => brand = v),
           ),
           const SizedBox(height: 12),
-          Text('Dec 26, 2024 – Dec 26, 2026 • Total ${filtered.length} phones',
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (loading) const Padding(
-            padding: EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          if (!loading && error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text('Catalog failed to load: $error')),
-          if (!loading && error == null && filtered.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: Text('No phone data is available for this period yet. Phones from all brands will appear here when data is added.')),
-            ),
-          ...filtered.map((p) => Card(
-            color: Colors.white,
-            child: ListTile(
-              leading: p['image_url'] != null && p['image_url'].toString().isNotEmpty
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      p['image_url'].toString(),
-                      width: 104, height: 72, fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.phone_android),
-                    ),
-                  )
-                : const CircleAvatar(child: Icon(Icons.phone_android)),
-              title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('Release Date: ${p['released_date'] ?? 'Not available'}'),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (appAdminSession)
-                  IconButton(
-                    tooltip: 'Edit Phone Details/Image',
-                    icon: const Icon(Icons.edit_outlined, color: blue),
-                    onPressed: () => _editCatalogPhone(p),
-                  ),
-                const Icon(Icons.chevron_right),
-              ]),
-              onTap: () => _showPhoneDetails(p),
-            ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('ALL SMARTPHONES', style: TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
+            Text('${filtered.length} models', style: const TextStyle(fontSize: 11, color: Color(0xFF7B8794))),
+          ]),
+          const SizedBox(height: 4),
+          Text('Release period: Dec 2024 – Dec 2026', style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade400)),
+        ]))),
+        if (loading) const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator())),
+        if (!loading && error != null) SliverFillRemaining(hasScrollBody: false, child: Center(child: Padding(padding: const EdgeInsets.all(18), child: Text('Catalog failed to load: $error')))),
+        if (!loading && error == null && filtered.isEmpty) const SliverFillRemaining(hasScrollBody: false, child: Center(child: Text('No matching phones found.'))),
+        if (!loading && error == null && filtered.isNotEmpty)
+          SliverPadding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 24), sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 9, mainAxisSpacing: 9, mainAxisExtent: 228),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final p = filtered[index];
+              final image = p['image_url']?.toString() ?? '';
+              return InkWell(
+                onTap: () => _showPhoneDetails(p),
+                borderRadius: BorderRadius.circular(13),
+                child: Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFE8ECF0))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: Stack(children: [
+                      Positioned.fill(child: Padding(padding: const EdgeInsets.all(12), child: image.isEmpty
+                        ? const Center(child: Icon(Icons.phone_android_rounded, size: 54, color: Color(0xFFB5C0CA)))
+                        : Image.network(image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.phone_android_rounded, size: 54, color: Color(0xFFB5C0CA)))))),
+                      if (appAdminSession) Positioned(right: 5, top: 5, child: IconButton(
+                        tooltip: 'Edit phone', visualDensity: VisualDensity.compact, icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1769AA)),
+                        onPressed: () => _editCatalogPhone(p))),
+                    ])),
+                    Padding(padding: const EdgeInsets.fromLTRB(10, 2, 10, 10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${p['brand'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF8995A1), fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 3),
+                      Text('${p['model'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.2, fontWeight: FontWeight.w800, color: Color(0xFF243447))),
+                      const SizedBox(height: 5),
+                      Text('Released: ${p['released_date'] ?? 'N/A'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF8995A1))),
+                    ])),
+                  ]),
+                ),
+              );
+            }, childCount: filtered.length),
           )),
-        ],
-      ),
-    ),
-  );
+      ])),
+    );
+  }
+
 }
