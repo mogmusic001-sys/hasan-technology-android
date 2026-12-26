@@ -490,7 +490,7 @@ class _CatalogPageState extends State<CatalogPage> {
       await Share.shareXFiles(
         [XFile(originalFile.path), XFile(stagingFile.path)],
         subject: 'Hasan Technology phone catalog backups',
-        text: 'Main catalog: ${data['phone_catalog_rows']} rows • Repair catalog: ${data['staging_rows']}rows',
+        text: 'Main catalog: ${data['phone_catalog_rows']} rows • Repair catalog: ${data['staging_rows']} rows',
       );
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Two CSV backups were created. Save them to Downloads or Drive from the Share menu.')));
@@ -527,7 +527,7 @@ class _CatalogPageState extends State<CatalogPage> {
       }
       await loadPhones();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Stored in Supabase: $stored • Not approved/skipped: $skipped • Failed: $failed rows')));
+        SnackBar(content: Text('Stored in Supabase: $stored • Not approved/skipped: $skipped • Failed: $failed')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Image storage error: $e')));
