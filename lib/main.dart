@@ -191,6 +191,7 @@ class _CatalogPageState extends State<CatalogPage> {
   String search = '';
   String? brand;
   String? error;
+  bool _migratingImages = false;
 
   @override
   void initState() {
@@ -201,7 +202,7 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<void> loadPhones() async {
     setState(() { loading = true; error = null; });
     try {
-      final rows = await db.from('phone_catalog')
+      final rows = await db.from('phone_catalog_repair_staging_20261226')
           .select()
           .gte('released_date', '2024-12-26')
           .lte('released_date', '2026-12-26')
@@ -260,7 +261,7 @@ class _CatalogPageState extends State<CatalogPage> {
           return {'ram_gb': int.parse(parts[0].trim()), 'storage_gb': int.parse(parts[1].trim())};
         }).toList();
         final d = DateTime.parse(date.text.trim()).toIso8601String().substring(0,10);
-        await db.from('phone_catalog').insert({
+        final newPhone = {
           'brand': brand.text.trim(), 'model': model.text.trim(),
           'announced_date': d, 'released_date': d, 'release_status': 'released',
           'chipset': chipset.text.trim().isEmpty ? null : chipset.text.trim(),
@@ -269,7 +270,11 @@ class _CatalogPageState extends State<CatalogPage> {
           'source_name': 'Admin entered',
           'source_url': source.text.trim().isEmpty ? null : source.text.trim(),
           'country_availability': 'Bangladesh',
-        });
+        };
+        final created = await db.from('phone_catalog')
+            .insert(newPhone).select('id').single();
+        await db.from('phone_catalog_repair_staging_20261226')
+            .upsert({...newPhone, 'id': created['id']});
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ফোন ক্যাটালগে যোগ হয়েছে।')));
         await loadPhones();
       } catch (e) {
@@ -277,6 +282,40 @@ class _CatalogPageState extends State<CatalogPage> {
       }
     }
     brand.dispose(); model.dispose(); date.dispose(); chipset.dispose(); display.dispose(); memory.dispose(); source.dispose();
+  }
+
+  Future<void> _migratePhoneImages() async {
+    if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('শুধু অ্যাডমিন এই কাজটি করতে পারবেন।')));
+      return;
+    }
+    setState(() => _migratingImages = true);
+    var stored = 0, skipped = 0, failed = 0;
+    try {
+      for (var offset = 0; offset < 500; offset += 25) {
+        final response = await db.functions.invoke(
+          'migrate-phone-images',
+          body: {'offset': offset, 'limit': 25},
+        );
+        if (response.status != 200) {
+          throw Exception(response.data?.toString() ?? 'ছবি সংরক্ষণ ব্যর্থ');
+        }
+        final result = Map<String, dynamic>.from(response.data as Map);
+        stored += (result['stored'] as num?)?.toInt() ?? 0;
+        skipped += (result['skipped'] as num?)?.toInt() ?? 0;
+        failed += (result['failed'] as num?)?.toInt() ?? 0;
+        if (((result['returned'] as num?)?.toInt() ?? 0) < 25) break;
+      }
+      await loadPhones();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Supabase-এ সংরক্ষিত: $stored টি • অনুমোদিত নয়/বাদ: $skipped টি • ব্যর্থ: $failed টি')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ছবি সংরক্ষণে সমস্যা: $e')));
+    } finally {
+      if (mounted) setState(() => _migratingImages = false);
+    }
   }
 
   Future<void> _showPhoneDetails(Map<String, dynamic> p) async {
@@ -454,7 +493,17 @@ class _CatalogPageState extends State<CatalogPage> {
       : null,
     appBar: AppBar(
       title: const Text('বিশ্বের সব ব্র্যান্ডের ফোন'),
-      actions: [IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh))],
+      actions: [
+      if (db.auth.currentUser?.email?.toLowerCase() == adminEmail)
+        IconButton(
+          tooltip: 'অনুমোদিত অফিসিয়াল ছবিগুলো Supabase-এ সংরক্ষণ',
+          onPressed: _migratingImages ? null : _migratePhoneImages,
+          icon: _migratingImages
+            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.cloud_upload_outlined),
+        ),
+      IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh)),
+    ],
     ),
     body: RefreshIndicator(
       onRefresh: loadPhones,
