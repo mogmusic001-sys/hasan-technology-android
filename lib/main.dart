@@ -14,8 +14,7 @@ const blue = Color(0xFF1769AA);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
-  await Supabase.instance.client.auth.signOut();
-  appAdminSession = false;
+  appAdminSession = Supabase.instance.client.auth.currentSession != null;
   runApp(const HasanTechnologyApp());
 }
 final db = Supabase.instance.client;
