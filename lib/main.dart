@@ -30,6 +30,7 @@ class ShopPage extends StatefulWidget {
 }
 class _ShopPageState extends State<ShopPage> {
   List<Map<String,dynamic>> products = [];
+  List<Map<String,dynamic>> catalogPreview = [];
   bool loading = true;
   String search = '';
   @override void initState() { super.initState(); load(); }
@@ -37,11 +38,26 @@ class _ShopPageState extends State<ShopPage> {
     setState(() => loading = true);
     try {
       final rows = await db.from('products').select().eq('is_active', true).order('created_at', ascending: false);
-      if (mounted) setState(() { products = List<Map<String,dynamic>>.from(rows); loading = false; });
+      var preview = <Map<String,dynamic>>[];
+      if (rows.isEmpty) {
+        final catalogRows = await db.from('phone_catalog_repair_staging_20261226')
+            .select('brand,model,image_url,released_date')
+            .not('image_url', 'is', null)
+            .neq('image_url', '')
+            .order('released_date', ascending: false)
+            .limit(12);
+        preview = List<Map<String,dynamic>>.from(catalogRows);
+      }
+      if (mounted) setState(() {
+        products = List<Map<String,dynamic>>.from(rows);
+        catalogPreview = preview;
+        loading = false;
+      });
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
   void msg(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   List<Map<String,dynamic>> get filtered => products.where((p) => '${p['brand'] ?? ''} ${p['model'] ?? ''}'.toLowerCase().contains(search.toLowerCase())).toList();
+  List<Map<String,dynamic>> get filteredCatalogPreview => catalogPreview.where((p) => '${p['brand'] ?? ''} ${p['model'] ?? ''}'.toLowerCase().contains(search.toLowerCase())).toList();
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       backgroundColor: Colors.white,
@@ -66,7 +82,20 @@ class _ShopPageState extends State<ShopPage> {
       const Text('মোবাইল ক্যাটালগ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       if (loading) const Center(child: Padding(padding: EdgeInsets.all(35), child: CircularProgressIndicator())),
-      if (!loading && filtered.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('এখনো কোনো মোবাইল যোগ করা হয়নি।'))),
+      if (!loading && filtered.isEmpty && filteredCatalogPreview.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('এখনো কোনো মোবাইল যোগ করা হয়নি।'))),
+      if (!loading && filtered.isEmpty && filteredCatalogPreview.isNotEmpty) ...[
+        const Padding(padding: EdgeInsets.only(top: 8, bottom: 6), child: Text('ছবিসহ সাম্প্রতিক ফোন', style: TextStyle(fontWeight: FontWeight.bold))),
+        ...filteredCatalogPreview.map((p) => Card(color: Colors.white, child: ListTile(
+          leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(
+            p['image_url'].toString(), width: 54, height: 58, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.phone_android),
+          )),
+          title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text('মুক্তি: ${p['released_date'] ?? 'তথ্য নেই'} • পূর্ণ স্পেসিফিকেশন দেখুন'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())),
+        ))),
+      ],
       ...filtered.map((p) => Card(color: Colors.white, child: ListTile(
         leading: (p['image_urls'] is List && (p['image_urls'] as List).isNotEmpty)
           ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network((p['image_urls'] as List).first.toString(), width: 52, height: 52, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(Icons.phone_iphone)))
