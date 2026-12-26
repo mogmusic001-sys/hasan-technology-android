@@ -158,6 +158,7 @@ class _AdminPageState extends State<AdminPage> {
     if (ok == true) {
       try {
         await db.from('products').insert({
+          'name': '${brand.text.trim()} ${model.text.trim()}'.trim(),
           'brand': brand.text.trim(), 'model': model.text.trim(),
           'price': num.tryParse(price.text) ?? 0,
           'stock_quantity': int.tryParse(stock.text) ?? 0,
