@@ -571,7 +571,7 @@ class _CatalogPageState extends State<CatalogPage> {
             : const Icon(Icons.backup_outlined),
         ),
         IconButton(
-          tooltip: 'অনুমোদিত অফিসিয়াল ছবিগুলো Supabase-এ সংরক্ষণ',
+          tooltip: 'ব্যবহারের অনুমতি যাচাই করা ছবিগুলো Supabase-এ সংরক্ষণ',
           onPressed: _migratingImages ? null : _migratePhoneImages,
           icon: _migratingImages
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
