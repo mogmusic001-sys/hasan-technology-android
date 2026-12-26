@@ -135,16 +135,16 @@ class _ShopPageState extends State<ShopPage> {
         FilledButton(onPressed: () async {
           try {
             final loginEmail = email.text.trim().toLowerCase();
-            if (loginEmail.isEmpty || pass.text.isEmpty) { msg('Email ও Password লিখুন।'); return; }
+            if (loginEmail.isEmpty || pass.text.isEmpty) { msg('Enter your email and password.'); return; }
             await db.auth.signInWithPassword(email: loginEmail, password: pass.text);
             final allowed = await db.rpc('is_app_admin');
-            if (allowed != true) { await db.auth.signOut(); appAdminSession = false; msg('এই Email অ্যাডমিন হিসেবে অনুমোদিত নয়।'); return; }
+            if (allowed != true) { await db.auth.signOut(); appAdminSession = false; msg('This email is not authorized as an administrator.'); return; }
             appAdminSession = true;
             if (!mounted) return;
             Navigator.pop(ctx);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPage()));
           } on AuthException catch (e) { msg(e.message); }
-          catch (_) { msg('Login করা যায়নি। Email ও Password পরীক্ষা করুন।'); }
+          catch (_) { msg('Login failed. Check your email and password.'); }
         }, child: const Text('Login')),
       ],
     ));
@@ -176,13 +176,13 @@ class _AdminPageState extends State<AdminPage> {
           TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'New admin email')),
           FilledButton(onPressed: () async {
             final value = email.text.trim().toLowerCase();
-            if (!value.contains('@') || !value.contains('.')) { toast('সঠিক Email লিখুন।'); return; }
+            if (!value.contains('@') || !value.contains('.')) { toast('Enter a valid email address.'); return; }
             try {
               await db.from('admin_users').upsert({'email': value, 'is_active': true}, onConflict: 'email');
               email.clear(); await reload(setLocal);
-              toast('Email অনুমোদিত হয়েছে। আগে Authentication > Users-এ এই Gmail-এর অ্যাকাউন্ট তৈরি থাকতে হবে।');
+              toast('Email approved. The account must already exist under Authentication > Users.');
             } catch (e) { toast('Could not add: $e'); }
-          }, child: const Text('Email যোগ করুন')),
+          }, child: const Text('Add Email')),
           const Divider(),
           Flexible(child: ListView(shrinkWrap: true, children: admins.map((a) => ListTile(
             dense: true, title: Text(a['email'].toString()),
@@ -225,7 +225,7 @@ class _AdminPageState extends State<AdminPage> {
     if (!appAdminSession || db.auth.currentUser == null) return;
     final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('নতুন Add Phone'),
+      title: const Text('Add New Phone'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
         TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
@@ -248,7 +248,7 @@ class _AdminPageState extends State<AdminPage> {
           'specifications': <String,dynamic>{}, 'is_active': true,
         });
         toast('Product added.'); await refresh();
-      } catch (e) { toast('পণ্য Could not add: $e'); }
+      } catch (e) { toast('Could not add product: $e'); }
     }
     brand.dispose(); model.dispose(); price.dispose(); stock.dispose(); desc.dispose(); image.dispose();
   }
@@ -360,7 +360,7 @@ class _CatalogPageState extends State<CatalogPage> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Phone added to catalog.')));
         await loadPhones();
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ফোন Could not add: $e')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not add phone: $e')));
       }
     }
     brand.dispose(); model.dispose(); date.dispose(); chipset.dispose(); display.dispose(); memory.dispose(); source.dispose();
@@ -418,14 +418,14 @@ class _CatalogPageState extends State<CatalogPage> {
         ))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('পরিবর্তন Save')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Changes')),
         ],
       )),
     );
     if (ok == true) {
       try {
         if (brand.text.trim().isEmpty || model.text.trim().isEmpty) {
-          throw Exception('Brand ও Model খালি রাখা যাবে না।');
+          throw Exception('Brand and model are required.');
         }
         final decoded = jsonDecode(specs.text.trim().isEmpty ? '{}' : specs.text.trim());
         if (decoded is! Map) throw const FormatException('Specifications must be a JSON object.');
@@ -490,7 +490,7 @@ class _CatalogPageState extends State<CatalogPage> {
       await Share.shareXFiles(
         [XFile(originalFile.path), XFile(stagingFile.path)],
         subject: 'Hasan Technology phone catalog backups',
-        text: 'Main catalog: ${data['phone_catalog_rows']} rows • Repair catalog: ${data['staging_rows']}টি',
+        text: 'Main catalog: ${data['phone_catalog_rows']} rows • Repair catalog: ${data['staging_rows']}rows',
       );
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Two CSV backups were created. Save them to Downloads or Drive from the Share menu.')));
@@ -517,7 +517,7 @@ class _CatalogPageState extends State<CatalogPage> {
           body: {'offset': offset, 'limit': 25},
         );
         if (response.status != 200) {
-          throw Exception(response.data?.toString() ?? 'ছবি Save ব্যর্থ');
+          throw Exception(response.data?.toString() ?? 'Image storage failed');
         }
         final result = Map<String, dynamic>.from(response.data as Map);
         stored += (result['stored'] as num?)?.toInt() ?? 0;
@@ -527,10 +527,10 @@ class _CatalogPageState extends State<CatalogPage> {
       }
       await loadPhones();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Stored in Supabase: $stored • Not approved/skipped: $skipped • Failed: $failed টি')));
+        SnackBar(content: Text('Stored in Supabase: $stored • Not approved/skipped: $skipped • Failed: $failed rows')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('ছবি Saveে সমস্যা: $e')));
+        SnackBar(content: Text('Image storage error: $e')));
     } finally {
       if (mounted) setState(() => _migratingImages = false);
     }
@@ -587,7 +587,7 @@ class _CatalogPageState extends State<CatalogPage> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             if (variants.isEmpty)
               const Padding(padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('এই Modelের RAM/ROM অনুযায়ী দাম এখনো যোগ করা হয়নি।')),
+                child: Text('Prices for this model's RAM/ROM variants have not been added yet.')),
             if (variants.isNotEmpty) ...[
               DropdownButtonFormField<String>(
                 value: selected,
@@ -601,17 +601,17 @@ class _CatalogPageState extends State<CatalogPage> {
               const SizedBox(height: 12),
               if (current != null) ...[
                 _priceLine('Official Price', current['official_price_bdt']),
-                _priceLine('আনOfficial Price', current['unofficial_price_bdt']),
+                _priceLine('Unofficial Price', current['unofficial_price_bdt']),
                 if (current['official_checked_at'] != null)
-                  Text('Official Price যাচাই: ${current['official_checked_at']}',
+                  Text('Official Price Checked: ${current['official_checked_at']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 if (current['unofficial_checked_at'] != null)
-                  Text('আনOfficial Price যাচাই: ${current['unofficial_checked_at']}',
+                  Text('Unofficial Price যাচাই: ${current['unofficial_checked_at']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 if ((current['official_source_url'] ?? '').toString().isNotEmpty)
                   SelectableText('Official Source: ${current['official_source_url']}'),
                 if ((current['unofficial_source_url'] ?? '').toString().isNotEmpty)
-                  SelectableText('আনOfficial Source: ${current['unofficial_source_url']}'),
+                  SelectableText('Unofficial Source: ${current['unofficial_source_url']}'),
               ],
             ],
             if (isAdmin) ...[
@@ -640,7 +640,7 @@ class _CatalogPageState extends State<CatalogPage> {
             ],
             if (p['source_url'] != null) SelectableText('Specifications Source: ${p['source_url']}'),
             const SizedBox(height: 8),
-            const Text('দাম দোকান ও Stockভেদে বদলাতে পারে। কেনার আগে বিক্রেতার কাছে নিশ্চিত করুন।',
+            const Text('Prices may vary by store and stock. Confirm with the seller before purchasing.',
               style: TextStyle(fontSize: 12, color: Colors.grey)),
           ]),
         ));
@@ -669,10 +669,10 @@ class _CatalogPageState extends State<CatalogPage> {
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: ram, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RAM (GB)')),
         TextField(controller: rom, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ROM / Storage (GB)')),
-        TextField(controller: official, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'অফিসিয়াল Price (BDT)')),
-        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'আনঅফিসিয়াল Price (BDT)')),
-        TextField(controller: officialUrl, decoration: const InputDecoration(labelText: 'Official Priceের সূত্র URL')),
-        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'আনOfficial Priceের সূত্র URL')),
+        TextField(controller: official, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Official Price (BDT)')),
+        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'আনOfficial Price (BDT)')),
+        TextField(controller: officialUrl, decoration: const InputDecoration(labelText: 'Official Price Source URL')),
+        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'Unofficial Priceের সূত্র URL')),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -694,10 +694,10 @@ class _CatalogPageState extends State<CatalogPage> {
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         }, onConflict: 'phone_id,ram_gb,storage_gb');
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ভ্যারিয়েন্টের দাম Save হয়েছে।')));
+          const SnackBar(content: Text('Variant price saved.')));
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('দাম Save হয়নি: $e')));
+          SnackBar(content: Text('Could not save price: $e')));
       }
     }
     ram.dispose(); rom.dispose(); official.dispose(); unofficial.dispose();
@@ -710,7 +710,7 @@ class _CatalogPageState extends State<CatalogPage> {
       ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('Add New Phone'))
       : null,
     appBar: AppBar(
-      title: const Text('বিশ্বের সব Brandের ফোন'),
+      title: const Text('Phones from All Brands'),
       actions: [
       if (appAdminSession) ...[
         IconButton(
@@ -721,7 +721,7 @@ class _CatalogPageState extends State<CatalogPage> {
             : const Icon(Icons.backup_outlined),
         ),
         IconButton(
-          tooltip: 'ব্যবহারের অনুমতি যাচাই করা ছবিগুলো Supabase-এ Save',
+          tooltip: 'Store Rights-Verified Images in Supabase',
           onPressed: _migratingImages ? null : _migratePhoneImages,
           icon: _migratingImages
             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
@@ -739,7 +739,7 @@ class _CatalogPageState extends State<CatalogPage> {
           TextField(
             onChanged: (v) => setState(() => search = v),
             decoration: const InputDecoration(
-              hintText: 'Brand বা Model খুঁজুন',
+              hintText: 'Search by brand or model',
               prefixIcon: Icon(Icons.search),
               filled: true,
               border: OutlineInputBorder(),
@@ -748,9 +748,9 @@ class _CatalogPageState extends State<CatalogPage> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: brand,
-            decoration: const InputDecoration(labelText: 'Brand বাছাই', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Select Brand', border: OutlineInputBorder()),
             items: [
-              const DropdownMenuItem<String>(value: null, child: Text('সব Brand')),
+              const DropdownMenuItem<String>(value: null, child: Text('All Brands')),
               ...brands.map((b) => DropdownMenuItem<String>(value: b, child: Text(b))),
             ],
             onChanged: (v) => setState(() => brand = v),
@@ -767,7 +767,7 @@ class _CatalogPageState extends State<CatalogPage> {
           if (!loading && error == null && filtered.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('এই সময়ের ফোনের ডেটা এখনো যোগ করা হয়নি। ডেটা যোগ হলে এখানে সব Brandের ফোন দেখা যাবে।')),
+              child: Center(child: Text('এই সময়ের ফোনের ডেটা এখনো যোগ করা হয়নি। ডেটা যোগ হলে এখানে All Brandsের ফোন দেখা যাবে।')),
             ),
           ...filtered.map((p) => Card(
             color: Colors.white,
