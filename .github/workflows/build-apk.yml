@@ -19,6 +19,16 @@ jobs:
           channel: stable
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.hasantechnology --project-name hasan_technology
+      - name: Set Android NDK version required by plugins
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if 'ndkVersion = "27.0.12077973"' not in s:
+              s = s.replace('android {', 'android {\\n    ndkVersion = "27.0.12077973"', 1)
+          p.write_text(s)
+          PY
       - name: Ensure release APK has internet permission
         run: |
           python3 - <<'PY'
