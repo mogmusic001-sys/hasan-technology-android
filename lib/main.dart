@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -316,6 +317,102 @@ class _CatalogPageState extends State<CatalogPage> {
       }
     }
     brand.dispose(); model.dispose(); date.dispose(); chipset.dispose(); display.dispose(); memory.dispose(); source.dispose();
+  }
+
+
+  Future<void> _editCatalogPhone(Map<String, dynamic> phone) async {
+    if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) return;
+    final brand = TextEditingController(text: phone['brand']?.toString() ?? '');
+    final model = TextEditingController(text: phone['model']?.toString() ?? '');
+    final date = TextEditingController(text: phone['released_date']?.toString() ?? '');
+    final chipset = TextEditingController(text: phone['chipset']?.toString() ?? '');
+    final display = TextEditingController(text: phone['display']?.toString() ?? '');
+    final camera = TextEditingController(text: phone['camera']?.toString() ?? '');
+    final battery = TextEditingController(text: phone['battery']?.toString() ?? '');
+    final imageUrl = TextEditingController(text: phone['image_url']?.toString() ?? '');
+    final specs = TextEditingController(
+      text: const JsonEncoder.withIndent('  ').convert(
+        phone['specifications'] is Map ? phone['specifications'] : <String,dynamic>{}),
+    );
+    XFile? selectedImage;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('ফোনের তথ্য ও ছবি সম্পাদনা'),
+        content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: brand, decoration: const InputDecoration(labelText: 'ব্র্যান্ড')),
+            TextField(controller: model, decoration: const InputDecoration(labelText: 'মডেল')),
+            TextField(controller: date, decoration: const InputDecoration(labelText: 'মুক্তির তারিখ (YYYY-MM-DD)')),
+            TextField(controller: chipset, decoration: const InputDecoration(labelText: 'চিপসেট')),
+            TextField(controller: display, decoration: const InputDecoration(labelText: 'ডিসপ্লে')),
+            TextField(controller: camera, decoration: const InputDecoration(labelText: 'ক্যামেরা')),
+            TextField(controller: battery, decoration: const InputDecoration(labelText: 'ব্যাটারি')),
+            TextField(controller: imageUrl, decoration: const InputDecoration(labelText: 'ছবির URL (ঐচ্ছিক)')),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () async {
+                final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
+                if (picked != null) setDialog(() => selectedImage = picked);
+              },
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(selectedImage == null ? 'গ্যালারি থেকে নতুন ছবি বাছুন' : 'নতুন ছবি বাছাই হয়েছে'),
+            )),
+            TextField(controller: specs, minLines: 4, maxLines: 10,
+              decoration: const InputDecoration(
+                labelText: 'অতিরিক্ত স্পেসিফিকেশন (JSON)',
+                hintText: '{"RAM":"8GB","ROM":"256GB"}',
+                border: OutlineInputBorder(),
+              )),
+            const SizedBox(height: 6),
+            const Text('ছবি আপলোডের আগে সেটি ব্যবহারের অধিকার আপনার আছে নিশ্চিত করুন।',
+              style: TextStyle(fontSize: 11, color: Colors.grey)),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('পরিবর্তন সংরক্ষণ')),
+        ],
+      )),
+    );
+    if (ok == true) {
+      try {
+        if (brand.text.trim().isEmpty || model.text.trim().isEmpty) {
+          throw Exception('ব্র্যান্ড ও মডেল খালি রাখা যাবে না।');
+        }
+        final decoded = jsonDecode(specs.text.trim().isEmpty ? '{}' : specs.text.trim());
+        if (decoded is! Map) throw const FormatException('স্পেসিফিকেশন JSON অবজেক্ট হতে হবে');
+        String? finalImageUrl = imageUrl.text.trim().isEmpty ? null : imageUrl.text.trim();
+        if (selectedImage != null) {
+          final bytes = await selectedImage!.readAsBytes();
+          final ext = selectedImage!.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+          final contentType = ext == 'png' ? 'image/png' : 'image/jpeg';
+          final path = 'catalog/${phone['id']}_${DateTime.now().microsecondsSinceEpoch}.$ext';
+          await db.storage.from('product-images').uploadBinary(
+            path, bytes, fileOptions: FileOptions(contentType: contentType, upsert: false));
+          finalImageUrl = db.storage.from('product-images').getPublicUrl(path);
+        }
+        await db.from('phone_catalog_repair_staging_20261226').update({
+          'brand': brand.text.trim(),
+          'model': model.text.trim(),
+          'released_date': date.text.trim().isEmpty ? null : DateTime.parse(date.text.trim()).toIso8601String().substring(0,10),
+          'chipset': chipset.text.trim().isEmpty ? null : chipset.text.trim(),
+          'display': display.text.trim().isEmpty ? null : display.text.trim(),
+          'camera': camera.text.trim().isEmpty ? null : camera.text.trim(),
+          'battery': battery.text.trim().isEmpty ? null : battery.text.trim(),
+          'image_url': finalImageUrl,
+          'specifications': Map<String,dynamic>.from(decoded),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', phone['id']);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ফোনের তথ্য ও ছবি আপডেট হয়েছে।')));
+        await loadPhones();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('আপডেট করা যায়নি: $e')));
+      }
+    }
+    for (final c in [brand,model,date,chipset,display,camera,battery,imageUrl,specs]) { c.dispose(); }
   }
 
   Future<void> _exportCatalogBackup() async {
@@ -635,7 +732,15 @@ class _CatalogPageState extends State<CatalogPage> {
               title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text('মুক্তির তারিখ: ${p['released_date'] ?? 'তথ্য নেই'}'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (db.auth.currentUser?.email?.toLowerCase() == adminEmail)
+                  IconButton(
+                    tooltip: 'ফোনের তথ্য/ছবি সম্পাদনা',
+                    icon: const Icon(Icons.edit_outlined, color: blue),
+                    onPressed: () => _editCatalogPhone(p),
+                  ),
+                const Icon(Icons.chevron_right),
+              ]),
               onTap: () => _showPhoneDetails(p),
             ),
           )),
