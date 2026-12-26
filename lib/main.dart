@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const supabaseUrl = 'https://krginzqakksvjmgokjep.supabase.co';
 const supabaseKey = 'sb_publishable_syRc0xV3FT2zVo5W4nuW9w_lb4-W6ig';
-const adminEmail = 'mogmusic001@gmail.com';
+bool appAdminSession = false;
 const blue = Color(0xFF1769AA);
 
 Future<void> main() async {
@@ -122,7 +122,7 @@ class _ShopPageState extends State<ShopPage> {
   );
 
   Future<void> adminLogin() async {
-    final email = TextEditingController(text: adminEmail);
+    final email = TextEditingController();
     final pass = TextEditingController();
     await showDialog(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Admin Login'),
@@ -133,10 +133,13 @@ class _ShopPageState extends State<ShopPage> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ')),
         FilledButton(onPressed: () async {
-          if (email.text.trim().toLowerCase() != adminEmail) { msg('এই ইমেইল অ্যাডমিন হিসেবে অনুমোদিত নয়।'); return; }
           try {
-            await db.auth.signInWithPassword(email: adminEmail, password: pass.text);
-            if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) throw Exception('Admin verification failed');
+            final loginEmail = email.text.trim().toLowerCase();
+            if (loginEmail.isEmpty || pass.text.isEmpty) { msg('ইমেইল ও পাসওয়ার্ড লিখুন।'); return; }
+            await db.auth.signInWithPassword(email: loginEmail, password: pass.text);
+            final allowed = await db.rpc('is_app_admin');
+            if (allowed != true) { await db.auth.signOut(); appAdminSession = false; msg('এই ইমেইল অ্যাডমিন হিসেবে অনুমোদিত নয়।'); return; }
+            appAdminSession = true;
             if (!mounted) return;
             Navigator.pop(ctx);
             Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPage()));
@@ -158,6 +161,45 @@ class _AdminPageState extends State<AdminPage> {
   bool loading = true;
   @override void initState() { super.initState(); refresh(); }
   void toast(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  Future<void> manageAdminEmails() async {
+    final email = TextEditingController();
+    List<Map<String,dynamic>> admins = [];
+    Future<void> reload(StateSetter setLocal) async {
+      final rows = await db.from('admin_users').select('email,is_active,created_at').order('created_at');
+      setLocal(() => admins = List<Map<String,dynamic>>.from(rows));
+    }
+    await showDialog(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
+      if (admins.isEmpty) { reload(setLocal); }
+      return AlertDialog(
+        title: const Text('অ্যাডমিন Gmail পরিচালনা'),
+        content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'নতুন Gmail')),
+          FilledButton(onPressed: () async {
+            final value = email.text.trim().toLowerCase();
+            if (!value.contains('@') || !value.contains('.')) { toast('সঠিক ইমেইল লিখুন।'); return; }
+            try {
+              await db.from('admin_users').upsert({'email': value, 'is_active': true}, onConflict: 'email');
+              email.clear(); await reload(setLocal);
+              toast('ইমেইল অনুমোদিত হয়েছে। আগে Authentication > Users-এ এই Gmail-এর অ্যাকাউন্ট তৈরি থাকতে হবে।');
+            } catch (e) { toast('যোগ করা যায়নি: $e'); }
+          }, child: const Text('ইমেইল যোগ করুন')),
+          const Divider(),
+          Flexible(child: ListView(shrinkWrap: true, children: admins.map((a) => ListTile(
+            dense: true, title: Text(a['email'].toString()),
+            subtitle: Text(a['is_active'] == true ? 'সক্রিয়' : 'নিষ্ক্রিয়'),
+            trailing: IconButton(icon: Icon(a['is_active'] == true ? Icons.block : Icons.check_circle_outline),
+              onPressed: () async {
+                try { await db.from('admin_users').update({'is_active': !(a['is_active'] == true)}).eq('email', a['email']); await reload(setLocal); }
+                catch (e) { toast('পরিবর্তন করা যায়নি: $e'); }
+              }),
+          )).toList())),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ'))],
+      );
+    }));
+    email.dispose();
+  }
+
   Future<void> refresh() async {
     try {
       final data = await db.from('products').select().order('created_at', ascending: false);
@@ -165,7 +207,10 @@ class _AdminPageState extends State<AdminPage> {
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Admin Dashboard'), actions: [IconButton(onPressed: () async { await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout))]),
+    appBar: AppBar(title: const Text('Admin Dashboard'), actions: [
+      IconButton(tooltip: 'অ্যাডমিন Gmail পরিচালনা', onPressed: manageAdminEmails, icon: const Icon(Icons.manage_accounts)),
+      IconButton(onPressed: () async { appAdminSession = false; await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout))
+    ]),
     floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('মোবাইল যোগ করুন')),
     body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(14), children: [
       Text('মোট পণ্য: ${items.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -320,7 +365,7 @@ class _CatalogPageState extends State<CatalogPage> {
 
 
   Future<void> _editCatalogPhone(Map<String, dynamic> phone) async {
-    if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) return;
+    if (!appAdminSession) return;
     final brand = TextEditingController(text: phone['brand']?.toString() ?? '');
     final model = TextEditingController(text: phone['model']?.toString() ?? '');
     final date = TextEditingController(text: phone['released_date']?.toString() ?? '');
@@ -421,7 +466,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Future<void> _exportCatalogBackup() async {
-    if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) {
+    if (!appAdminSession) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('শুধু অ্যাডমিন ব্যাকআপ নিতে পারবেন।')));
       return;
@@ -455,7 +500,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Future<void> _migratePhoneImages() async {
-    if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) {
+    if (!appAdminSession) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('শুধু অ্যাডমিন এই কাজটি করতে পারবেন।')));
       return;
@@ -502,7 +547,7 @@ class _CatalogPageState extends State<CatalogPage> {
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
         Map<String, dynamic>? current;
         for (final v in variants) { if (v['id'].toString() == selected) { current = v; break; } }
-        final isAdmin = db.auth.currentUser?.email?.toLowerCase() == adminEmail;
+        final isAdmin = appAdminSession;
         return SafeArea(child: Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
           child: ListView(shrinkWrap: true, children: [
@@ -658,13 +703,13 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: db.auth.currentUser?.email?.toLowerCase() == adminEmail
+    floatingActionButton: appAdminSession
       ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('নতুন ফোন যোগ করুন'))
       : null,
     appBar: AppBar(
       title: const Text('বিশ্বের সব ব্র্যান্ডের ফোন'),
       actions: [
-      if (db.auth.currentUser?.email?.toLowerCase() == adminEmail) ...[
+      if (appAdminSession) ...[
         IconButton(
           tooltip: 'মূল ও মেরামতের ক্যাটালগ CSV ব্যাকআপ',
           onPressed: _exportingBackup ? null : _exportCatalogBackup,
@@ -738,7 +783,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text('মুক্তির তারিখ: ${p['released_date'] ?? 'তথ্য নেই'}'),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (db.auth.currentUser?.email?.toLowerCase() == adminEmail)
+                if (appAdminSession)
                   IconButton(
                     tooltip: 'ফোনের তথ্য/ছবি সম্পাদনা',
                     icon: const Icon(Icons.edit_outlined, color: blue),
