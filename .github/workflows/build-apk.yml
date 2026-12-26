@@ -19,7 +19,9 @@ jobs:
           channel: stable
       - name: Generate Android platform files
         run: flutter create . --platforms=android --org com.hasantechnology --project-name hasan_technology
-      - name: Ensure Android network permissions\n        run: python3 tool/ensure_android_permissions.py\n      - run: flutter pub get
+      - name: Ensure Android network permissions
+        run: python3 tool/ensure_android_permissions.py
+      - run: flutter pub get
       - name: Build release APK
         run: flutter build apk --release
       - uses: actions/upload-artifact@v4
