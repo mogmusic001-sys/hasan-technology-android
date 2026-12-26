@@ -106,11 +106,11 @@ class _ShopPageState extends State<ShopPage> {
           ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network((p['image_urls'] as List).first.toString(), width: 104, height: 72, fit: BoxFit.contain, errorBuilder: (_,__,___) => const Icon(Icons.phone_iphone)))
           : const CircleAvatar(child: Icon(Icons.phone_iphone)),
         title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('৳ ${p['price'] ?? 0}  •  Stock: ${p['stock_quantity'] ?? 0}'),
+        subtitle: Text('BDT ${p['price'] ?? 0}  •  Stock: ${p['stock_quantity'] ?? 0}'),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(22), child: ListView(shrinkWrap: true, children: [
           Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8), Text('Price: ৳ ${p['price'] ?? 0}'),
+          const SizedBox(height: 8), Text('Price: BDT ${p['price'] ?? 0}'),
           Text('Stock: ${p['stock_quantity'] ?? 0}'),
           if ((p['description'] ?? '').toString().isNotEmpty) Text(p['description'].toString()),
           if (p['specifications'] is Map) ...(p['specifications'] as Map).entries.map((e) => Text('${e.key}: ${e.value}')),
@@ -216,7 +216,7 @@ class _AdminPageState extends State<AdminPage> {
       Text('Total products: ${items.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
       ...items.map((p) => Card(child: ListTile(
         title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}'),
-        subtitle: Text('৳ ${p['price'] ?? 0} • Stock ${p['stock_quantity'] ?? 0}'),
+        subtitle: Text('BDT ${p['price'] ?? 0} • Stock ${p['stock_quantity'] ?? 0}'),
         trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => remove(p)),
       ))),
     ])),
@@ -606,7 +606,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   Text('Official Price Checked: ${current['official_checked_at']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 if (current['unofficial_checked_at'] != null)
-                  Text('Unofficial Price যাচাই: ${current['unofficial_checked_at']}',
+                  Text('Unofficial Price Checked: ${current['unofficial_checked_at']}',
                     style: const TextStyle(fontSize: 11, color: Colors.grey)),
                 if ((current['official_source_url'] ?? '').toString().isNotEmpty)
                   SelectableText('Official Source: ${current['official_source_url']}'),
@@ -652,7 +652,7 @@ class _CatalogPageState extends State<CatalogPage> {
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
       Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-      Text(value == null ? 'Price unavailable' : '৳ ${value.toString()}',
+      Text(value == null ? 'Price unavailable' : 'BDT ${value.toString()}',
         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: blue)),
     ]),
   );
@@ -670,9 +670,9 @@ class _CatalogPageState extends State<CatalogPage> {
         TextField(controller: ram, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RAM (GB)')),
         TextField(controller: rom, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ROM / Storage (GB)')),
         TextField(controller: official, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Official Price (BDT)')),
-        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'আনOfficial Price (BDT)')),
+        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Unofficial Price (BDT)')),
         TextField(controller: officialUrl, decoration: const InputDecoration(labelText: 'Official Price Source URL')),
-        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'Unofficial Priceের সূত্র URL')),
+        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'Unofficial Price Source URL')),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
@@ -767,7 +767,7 @@ class _CatalogPageState extends State<CatalogPage> {
           if (!loading && error == null && filtered.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('এই সময়ের ফোনের ডেটা এখনো যোগ করা হয়নি। ডেটা যোগ হলে এখানে All Brandsের ফোন দেখা যাবে।')),
+              child: Center(child: Text('No phone data is available for this period yet. Phones from all brands will appear here when data is added.')),
             ),
           ...filtered.map((p) => Card(
             color: Colors.white,
