@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const supabaseUrl = 'https://krginzqakksvjmgokjep.supabase.co';
+const supabaseKey = 'sb_publishable_syRc0xV3FT2zVo5W4nuW9w_lb4-W6ig';
+const adminEmail = 'mogmusic001@gmail.com';
+const blue = Color(0xFF1769AA);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+  runApp(const HasanTechnologyApp());
+}
+final db = Supabase.instance.client;
+
+class HasanTechnologyApp extends StatelessWidget {
+  const HasanTechnologyApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Hasan Technology',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: blue), useMaterial3: true, scaffoldBackgroundColor: const Color(0xFFF5F8FC)),
+    home: const ShopPage(),
+  );
+}
+
+class ShopPage extends StatefulWidget {
+  const ShopPage({super.key});
+  @override State<ShopPage> createState() => _ShopPageState();
+}
+class _ShopPageState extends State<ShopPage> {
+  List<Map<String,dynamic>> products = [];
+  bool loading = true;
+  String search = '';
+  @override void initState() { super.initState(); load(); }
+  Future<void> load() async {
+    setState(() => loading = true);
+    try {
+      final rows = await db.from('products').select().eq('is_active', true).order('created_at', ascending: false);
+      if (mounted) setState(() { products = List<Map<String,dynamic>>.from(rows); loading = false; });
+    } catch (_) { if (mounted) setState(() => loading = false); }
+  }
+  void msg(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  List<Map<String,dynamic>> get filtered => products.where((p) => '${p['brand'] ?? ''} ${p['model'] ?? ''}'.toLowerCase().contains(search.toLowerCase())).toList();
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      backgroundColor: Colors.white,
+      title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('HASAN TECHNOLOGY', style: TextStyle(fontWeight: FontWeight.w900, color: blue)),
+        Text('আপনার বিশ্বস্ত মোবাইল শপ', style: TextStyle(fontSize: 11)),
+      ]),
+      actions: [
+        IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
+        IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
+      ],
+    ),
+    body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+      TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(hintText: 'মোবাইলের নাম লিখে খুঁজুন', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
+      const SizedBox(height: 16),
+      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFFDDEEFF), Color(0xFFF0F7FF)])), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Find Your Next Phone', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: blue)),
+        SizedBox(height: 5), Text('সেরা স্মার্টফোন, সেরা দামে।'),
+      ])),
+      const SizedBox(height: 18),
+      const Text('মোবাইল ক্যাটালগ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      if (loading) const Center(child: Padding(padding: EdgeInsets.all(35), child: CircularProgressIndicator())),
+      if (!loading && filtered.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('এখনো কোনো মোবাইল যোগ করা হয়নি।'))),
+      ...filtered.map((p) => Card(color: Colors.white, child: ListTile(
+        leading: (p['image_urls'] is List && (p['image_urls'] as List).isNotEmpty)
+          ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network((p['image_urls'] as List).first.toString(), width: 52, height: 52, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(Icons.phone_iphone)))
+          : const CircleAvatar(child: Icon(Icons.phone_iphone)),
+        title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text('৳ ${p['price'] ?? 0}  •  স্টক: ${p['stock_quantity'] ?? 0}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(22), child: ListView(shrinkWrap: true, children: [
+          Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8), Text('দাম: ৳ ${p['price'] ?? 0}'),
+          Text('স্টক: ${p['stock_quantity'] ?? 0}'),
+          if ((p['description'] ?? '').toString().isNotEmpty) Text(p['description'].toString()),
+          if (p['specifications'] is Map) ...(p['specifications'] as Map).entries.map((e) => Text('${e.key}: ${e.value}')),
+          const SizedBox(height: 12),
+          const Text('অর্ডার ও পেমেন্ট সুবিধা পরবর্তী সংস্করণে যুক্ত হবে।'),
+        ])))),
+      ))),
+    ])),
+  );
+
+  Future<void> adminLogin() async {
+    final email = TextEditingController(text: adminEmail);
+    final pass = TextEditingController();
+    await showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Admin Login'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'ইমেইল')),
+        TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'পাসওয়ার্ড')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বন্ধ')),
+        FilledButton(onPressed: () async {
+          if (email.text.trim().toLowerCase() != adminEmail) { msg('এই ইমেইল অ্যাডমিন হিসেবে অনুমোদিত নয়।'); return; }
+          try {
+            await db.auth.signInWithPassword(email: adminEmail, password: pass.text);
+            if (db.auth.currentUser?.email?.toLowerCase() != adminEmail) throw Exception('Admin verification failed');
+            if (!mounted) return;
+            Navigator.pop(ctx);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPage()));
+          } on AuthException catch (e) { msg(e.message); }
+          catch (_) { msg('লগইন করা যায়নি। ইমেইল ও পাসওয়ার্ড পরীক্ষা করুন।'); }
+        }, child: const Text('লগইন')),
+      ],
+    ));
+    email.dispose(); pass.dispose();
+  }
+}
+
+class AdminPage extends StatefulWidget {
+  const AdminPage({super.key});
+  @override State<AdminPage> createState() => _AdminPageState();
+}
+class _AdminPageState extends State<AdminPage> {
+  List<Map<String,dynamic>> items = [];
+  bool loading = true;
+  @override void initState() { super.initState(); refresh(); }
+  void toast(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  Future<void> refresh() async {
+    try {
+      final data = await db.from('products').select().order('created_at', ascending: false);
+      if (mounted) setState(() { items = List<Map<String,dynamic>>.from(data); loading = false; });
+    } catch (_) { if (mounted) setState(() => loading = false); }
+  }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Admin Dashboard'), actions: [IconButton(onPressed: () async { await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout))]),
+    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('মোবাইল যোগ করুন')),
+    body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(14), children: [
+      Text('মোট পণ্য: ${items.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      ...items.map((p) => Card(child: ListTile(
+        title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}'),
+        subtitle: Text('৳ ${p['price'] ?? 0} • স্টক ${p['stock_quantity'] ?? 0}'),
+        trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => remove(p)),
+      ))),
+    ])),
+  );
+  Future<void> addProduct() async {
+    final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('নতুন মোবাইল যোগ করুন'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: brand, decoration: const InputDecoration(labelText: 'ব্র্যান্ড')),
+        TextField(controller: model, decoration: const InputDecoration(labelText: 'মডেল')),
+        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'দাম (৳)')),
+        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'স্টক')),
+        TextField(controller: image, decoration: const InputDecoration(labelText: 'ছবির URL (ঐচ্ছিক)')),
+        TextField(controller: desc, decoration: const InputDecoration(labelText: 'বিবরণ')),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সংরক্ষণ'))],
+    ));
+    if (ok == true) {
+      try {
+        await db.from('products').insert({
+          'brand': brand.text.trim(), 'model': model.text.trim(),
+          'price': num.tryParse(price.text) ?? 0,
+          'stock_quantity': int.tryParse(stock.text) ?? 0,
+          'description': desc.text.trim(),
+          'image_urls': image.text.trim().isEmpty ? [] : [image.text.trim()],
+          'specifications': <String,dynamic>{}, 'is_active': true,
+        });
+        toast('পণ্য যোগ হয়েছে।'); await refresh();
+      } catch (e) { toast('পণ্য যোগ করা যায়নি: $e'); }
+    }
+    brand.dispose(); model.dispose(); price.dispose(); stock.dispose(); desc.dispose(); image.dispose();
+  }
+  Future<void> remove(Map<String,dynamic> p) async {
+    try { await db.from('products').delete().eq('id', p['id']); toast('পণ্য মুছে ফেলা হয়েছে।'); await refresh(); }
+    catch (e) { toast('মুছতে সমস্যা হয়েছে: $e'); }
+  }
+}
