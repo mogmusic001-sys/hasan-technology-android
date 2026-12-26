@@ -50,6 +50,7 @@ class _ShopPageState extends State<ShopPage> {
         Text('আপনার বিশ্বস্ত মোবাইল শপ', style: TextStyle(fontSize: 11)),
       ]),
       actions: [
+        IconButton(tooltip: 'সব ফোনের ক্যাটালগ', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
         IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
       ],
@@ -175,4 +176,154 @@ class _AdminPageState extends State<AdminPage> {
     try { await db.from('products').delete().eq('id', p['id']); toast('পণ্য মুছে ফেলা হয়েছে।'); await refresh(); }
     catch (e) { toast('মুছতে সমস্যা হয়েছে: $e'); }
   }
+}
+
+
+class CatalogPage extends StatefulWidget {
+  const CatalogPage({super.key});
+  @override
+  State<CatalogPage> createState() => _CatalogPageState();
+}
+
+class _CatalogPageState extends State<CatalogPage> {
+  List<Map<String, dynamic>> phones = [];
+  bool loading = true;
+  String search = '';
+  String? brand;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    loadPhones();
+  }
+
+  Future<void> loadPhones() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final rows = await db.from('phone_catalog')
+          .select()
+          .gte('released_date', '2024-12-26')
+          .lte('released_date', '2026-12-26')
+          .order('released_date', ascending: false);
+      if (!mounted) return;
+      setState(() {
+        phones = List<Map<String, dynamic>>.from(rows);
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { loading = false; error = e.toString(); });
+    }
+  }
+
+  List<String> get brands {
+    final values = phones.map((p) => (p['brand'] ?? '').toString())
+        .where((s) => s.isNotEmpty).toSet().toList()..sort();
+    return values;
+  }
+
+  List<Map<String, dynamic>> get filtered => phones.where((p) {
+    final name = '${p['brand'] ?? ''} ${p['model'] ?? ''}'.toLowerCase();
+    return name.contains(search.toLowerCase()) &&
+        (brand == null || p['brand'] == brand);
+  }).toList();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('বিশ্বের সব ব্র্যান্ডের ফোন'),
+      actions: [IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh))],
+    ),
+    body: RefreshIndicator(
+      onRefresh: loadPhones,
+      child: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          TextField(
+            onChanged: (v) => setState(() => search = v),
+            decoration: const InputDecoration(
+              hintText: 'ব্র্যান্ড বা মডেল খুঁজুন',
+              prefixIcon: Icon(Icons.search),
+              filled: true,
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: brand,
+            decoration: const InputDecoration(labelText: 'ব্র্যান্ড বাছাই', border: OutlineInputBorder()),
+            items: [
+              const DropdownMenuItem<String>(value: null, child: Text('সব ব্র্যান্ড')),
+              ...brands.map((b) => DropdownMenuItem<String>(value: b, child: Text(b))),
+            ],
+            onChanged: (v) => setState(() => brand = v),
+          ),
+          const SizedBox(height: 12),
+          Text('২৬ ডিসেম্বর ২০২৪ – ২৬ ডিসেম্বর ২০২৬ • মোট ${filtered.length}টি ফোন',
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (loading) const Padding(
+            padding: EdgeInsets.all(30),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          if (!loading && error != null)
+            Padding(padding: const EdgeInsets.all(16), child: Text('ক্যাটালগ লোড হয়নি: $error')),
+          if (!loading && error == null && filtered.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('এই সময়ের ফোনের ডেটা এখনো যোগ করা হয়নি। ডেটা যোগ হলে এখানে সব ব্র্যান্ডের ফোন দেখা যাবে।')),
+            ),
+          ...filtered.map((p) => Card(
+            color: Colors.white,
+            child: ListTile(
+              leading: p['image_url'] != null && p['image_url'].toString().isNotEmpty
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      p['image_url'].toString(),
+                      width: 52, height: 58, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.phone_android),
+                    ),
+                  )
+                : const CircleAvatar(child: Icon(Icons.phone_android)),
+              title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('মুক্তির তারিখ: ${p['released_date'] ?? 'তথ্য নেই'}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 10),
+                        if (p['release_status'] != null) Text('অবস্থা: ${p['release_status']}'),
+                        if (p['released_date'] != null) Text('মুক্তি: ${p['released_date']}'),
+                        if (p['chipset'] != null) Text('চিপসেট: ${p['chipset']}'),
+                        if (p['display'] != null) Text('ডিসপ্লে: ${p['display']}'),
+                        if (p['memory_options'] != null) Text('RAM/স্টোরেজ: ${p['memory_options']}'),
+                        if (p['camera'] != null) Text('ক্যামেরা: ${p['camera']}'),
+                        if (p['battery'] != null) Text('ব্যাটারি: ${p['battery']}'),
+                        if (p['charging'] != null) Text('চার্জিং: ${p['charging']}'),
+                        if (p['network'] != null) Text('নেটওয়ার্ক: ${p['network']}'),
+                        if (p['specifications'] is Map)
+                          ...(p['specifications'] as Map).entries.map((e) => Text('${e.key}: ${e.value}')),
+                        if (p['source_name'] != null) Text('তথ্যসূত্র: ${p['source_name']}'),
+                        if (p['source_url'] != null) SelectableText(p['source_url'].toString()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )),
+        ],
+      ),
+    ),
+  );
 }
