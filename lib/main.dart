@@ -306,10 +306,9 @@ class _CatalogPageState extends State<CatalogPage> {
           'source_url': source.text.trim().isEmpty ? null : source.text.trim(),
           'country_availability': 'Bangladesh',
         };
-        final created = await db.from('phone_catalog')
-            .insert(newPhone).select('id').single();
+        // Keep the original catalog untouched until its backup is verified.
         await db.from('phone_catalog_repair_staging_20261226')
-            .upsert({...newPhone, 'id': created['id']});
+            .insert(newPhone);
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ফোন ক্যাটালগে যোগ হয়েছে।')));
         await loadPhones();
       } catch (e) {
@@ -392,10 +391,16 @@ class _CatalogPageState extends State<CatalogPage> {
             path, bytes, fileOptions: FileOptions(contentType: contentType, upsert: false));
           finalImageUrl = db.storage.from('product-images').getPublicUrl(path);
         }
+        final releasedDate = date.text.trim().isEmpty
+            ? phone['released_date']?.toString()
+            : DateTime.parse(date.text.trim()).toIso8601String().substring(0,10);
+        if (releasedDate == null || releasedDate.isEmpty) {
+          throw Exception('মুক্তির তারিখ দিতে হবে।');
+        }
         await db.from('phone_catalog_repair_staging_20261226').update({
           'brand': brand.text.trim(),
           'model': model.text.trim(),
-          'released_date': date.text.trim().isEmpty ? null : DateTime.parse(date.text.trim()).toIso8601String().substring(0,10),
+          'released_date': releasedDate,
           'chipset': chipset.text.trim().isEmpty ? null : chipset.text.trim(),
           'display': display.text.trim().isEmpty ? null : display.text.trim(),
           'camera': camera.text.trim().isEmpty ? null : camera.text.trim(),
