@@ -720,6 +720,64 @@ class _CatalogPageState extends State<CatalogPage> {
             if (p['display'] != null) Text('Display: ${p['display']}'),
             if (p['camera'] != null) Text('Camera: ${p['camera']}'),
             if (p['battery'] != null) Text('Battery: ${p['battery']}'),
+            if (p['specifications'] is Map &&
+                (p['specifications'] as Map).entries.any((e) {
+                  final key = e.key.toString().toLowerCase();
+                  return !key.contains('source') && !key.contains('verified') &&
+                      !key.contains('status') && !key.contains('note') &&
+                      !key.endsWith('_url') && e.value != null &&
+                      e.value.toString().trim().isNotEmpty;
+                })) ...[
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F8FC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE6ECF2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('ADDITIONAL SPECIFICATIONS',
+                      style: TextStyle(fontSize: 11, letterSpacing: .7,
+                        fontWeight: FontWeight.w900, color: Color(0xFF526477))),
+                    const SizedBox(height: 8),
+                    ...(p['specifications'] as Map).entries.where((e) {
+                      final key = e.key.toString().toLowerCase();
+                      return !key.contains('source') && !key.contains('verified') &&
+                          !key.contains('status') && !key.contains('note') &&
+                          !key.endsWith('_url') && e.value != null &&
+                          e.value.toString().trim().isNotEmpty;
+                    }).map((e) {
+                      final label = e.key.toString()
+                        .replaceAll('_', ' ')
+                        .split(' ')
+                        .map((word) => word.isEmpty ? word :
+                          '${word[0].toUpperCase()}${word.substring(1)}')
+                        .join(' ');
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 4, child: Text(label,
+                              style: const TextStyle(fontSize: 12,
+                                color: Color(0xFF718096), fontWeight: FontWeight.w600))),
+                            const SizedBox(width: 10),
+                            Expanded(flex: 6, child: Text(e.value.toString(),
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(fontSize: 12,
+                                color: Color(0xFF26374A), fontWeight: FontWeight.w600))),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ],
             const Divider(height: 24),
             const Text('Bangladesh Prices by RAM/ROM Variant',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
