@@ -14,6 +14,8 @@ const blue = Color(0xFF1769AA);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+  await Supabase.instance.client.auth.signOut();
+  appAdminSession = false;
   runApp(const HasanTechnologyApp());
 }
 final db = Supabase.instance.client;
@@ -412,6 +414,7 @@ class _CatalogPageState extends State<CatalogPage> {
   String? error;
   bool _migratingImages = false;
   bool _exportingBackup = false;
+  bool _isAdmin = false;
 
   @override
   void initState() {
@@ -419,8 +422,19 @@ class _CatalogPageState extends State<CatalogPage> {
     loadPhones();
   }
 
+  Future<void> _verifyAdminAccess() async {
+    var allowed = false;
+    try {
+      if (db.auth.currentUser != null) allowed = await db.rpc('is_app_admin') == true;
+    } catch (_) { allowed = false; }
+    if (!allowed && db.auth.currentUser != null) await db.auth.signOut();
+    appAdminSession = allowed;
+    if (mounted) setState(() => _isAdmin = allowed);
+  }
+
   Future<void> loadPhones() async {
     setState(() { loading = true; error = null; });
+    await _verifyAdminAccess();
     try {
       final rows = await db.from('phone_catalog_repair_staging_20261226')
           .select()
@@ -452,7 +466,7 @@ class _CatalogPageState extends State<CatalogPage> {
 
 
   Future<void> _addCatalogPhone() async {
-    if (!appAdminSession || db.auth.currentUser == null) return;
+    if (!_isAdmin || db.auth.currentUser == null) return;
     final brand = TextEditingController(), model = TextEditingController();
     final date = TextEditingController(text: DateTime.now().toIso8601String().substring(0,10));
     final chipset = TextEditingController(), display = TextEditingController();
@@ -506,7 +520,7 @@ class _CatalogPageState extends State<CatalogPage> {
 
 
   Future<void> _editCatalogPhone(Map<String, dynamic> phone) async {
-    if (!appAdminSession) return;
+    if (!_isAdmin) return;
     final brand = TextEditingController(text: phone['brand']?.toString() ?? '');
     final model = TextEditingController(text: phone['model']?.toString() ?? '');
     final date = TextEditingController(text: phone['released_date']?.toString() ?? '');
@@ -607,7 +621,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Future<void> _exportCatalogBackup() async {
-    if (!appAdminSession) {
+    if (!_isAdmin) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Only administrators can create backups.')));
       return;
@@ -641,7 +655,7 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Future<void> _migratePhoneImages() async {
-    if (!appAdminSession) {
+    if (!_isAdmin) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Only administrators can perform this action.')));
       return;
@@ -688,7 +702,7 @@ class _CatalogPageState extends State<CatalogPage> {
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
         Map<String, dynamic>? current;
         for (final v in variants) { if (v['id'].toString() == selected) { current = v; break; } }
-        final isAdmin = appAdminSession;
+        final isAdmin = _isAdmin;
         return SafeArea(child: Padding(
           padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
           child: ListView(shrinkWrap: true, children: [
@@ -906,14 +920,14 @@ class _CatalogPageState extends State<CatalogPage> {
     final columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6F8),
-      floatingActionButton: appAdminSession
+      floatingActionButton: _isAdmin
         ? FloatingActionButton.extended(onPressed: _addCatalogPhone, icon: const Icon(Icons.add), label: const Text('Add New Phone'))
         : null,
       appBar: AppBar(
         backgroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0,
         title: const Text('Smartphone Catalog', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF14243A))),
         actions: [
-          if (appAdminSession) ...[
+          if (_isAdmin) ...[
             IconButton(tooltip: 'Backup Catalogs', onPressed: _exportingBackup ? null : _exportCatalogBackup,
               icon: _exportingBackup ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.backup_outlined)),
             IconButton(tooltip: 'Store Rights-Verified Images', onPressed: _migratingImages ? null : _migratePhoneImages,
@@ -923,15 +937,39 @@ class _CatalogPageState extends State<CatalogPage> {
         ],
       ),
       body: RefreshIndicator(onRefresh: loadPhones, child: CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF173B72), Color(0xFF287FC2), Color(0xFF35B7C8)],
+              ),
+              boxShadow: [BoxShadow(color: Color(0x33277FB8), blurRadius: 16, offset: Offset(0, 7))],
+            ),
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('EXPLORE THE LATEST TECH', style: TextStyle(color: Color(0xFFBCEBFF), fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 7),
+                const Text('Find your\nperfect smartphone', style: TextStyle(color: Colors.white, fontSize: 21, height: 1.12, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 7),
+                Text('Compare models and discover details', style: TextStyle(color: Colors.white.withValues(alpha: .86), fontSize: 11)),
+              ])),
+              const Icon(Icons.phone_iphone_rounded, size: 76, color: Color(0x66FFFFFF)),
+            ]),
+          ),
+        )),
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           TextField(onChanged: (v) => setState(() => search = v),
-            decoration: InputDecoration(hintText: 'Search by brand or model', prefixIcon: const Icon(Icons.search_rounded),
+            decoration: InputDecoration(hintText: 'Search by brand or model', prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF287FC2)),
               filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: brand,
-            decoration: InputDecoration(labelText: 'Filter by Brand', filled: true, fillColor: Colors.white,
+            decoration: InputDecoration(labelText: 'Filter by Brand', labelStyle: const TextStyle(color: Color(0xFF287FC2), fontWeight: FontWeight.w700), filled: true, fillColor: Colors.white,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none)),
             items: [const DropdownMenuItem<String>(value: null, child: Text('All Brands')),
               ...brands.map((b) => DropdownMenuItem<String>(value: b, child: Text(b)))],
@@ -957,13 +995,13 @@ class _CatalogPageState extends State<CatalogPage> {
               return InkWell(
                 onTap: () => _showPhoneDetails(p),
                 borderRadius: BorderRadius.circular(13),
-                child: Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFE8ECF0))),
+                child: Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(17), border: Border.all(color: const Color(0xFFDDEAF5)), boxShadow: const [BoxShadow(color: Color(0x0D173B72), blurRadius: 10, offset: Offset(0, 3))]),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(child: Stack(children: [
                       Positioned.fill(child: Padding(padding: const EdgeInsets.all(12), child: image.isEmpty
                         ? const Center(child: Icon(Icons.phone_android_rounded, size: 54, color: Color(0xFFB5C0CA)))
                         : Image.network(image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.phone_android_rounded, size: 54, color: Color(0xFFB5C0CA)))))),
-                      if (appAdminSession) Positioned(right: 5, top: 5, child: IconButton(
+                      if (_isAdmin) Positioned(right: 5, top: 5, child: IconButton(
                         tooltip: 'Edit phone', visualDensity: VisualDensity.compact, icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1769AA)),
                         onPressed: () => _editCatalogPhone(p))),
                     ])),
