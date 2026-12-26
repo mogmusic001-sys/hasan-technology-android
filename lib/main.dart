@@ -229,6 +229,142 @@ class _CatalogPageState extends State<CatalogPage> {
         (brand == null || p['brand'] == brand);
   }).toList();
 
+
+  Future<void> _showPhoneDetails(Map<String, dynamic> p) async {
+    List<Map<String, dynamic>> variants = [];
+    try {
+      final rows = await db.from('phone_variant_prices').select()
+          .eq('phone_id', p['id']).order('ram_gb').order('storage_gb');
+      variants = List<Map<String, dynamic>>.from(rows);
+    } catch (_) {}
+    if (!mounted) return;
+    String? selected = variants.isEmpty ? null : variants.first['id'].toString();
+    await showModalBottomSheet(
+      context: context, isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        final current = variants.where((v) => v['id'].toString() == selected).firstOrNull;
+        final isAdmin = db.auth.currentUser?.email?.toLowerCase() == adminEmail;
+        return SafeArea(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: ListView(shrinkWrap: true, children: [
+            Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            if (p['chipset'] != null) Text('চিপসেট: ${p['chipset']}'),
+            if (p['display'] != null) Text('ডিসপ্লে: ${p['display']}'),
+            if (p['camera'] != null) Text('ক্যামেরা: ${p['camera']}'),
+            if (p['battery'] != null) Text('ব্যাটারি: ${p['battery']}'),
+            const Divider(height: 24),
+            const Text('RAM ও ROM ভ্যারিয়েন্ট অনুযায়ী বাংলাদেশি দাম',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            if (variants.isEmpty)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('এই মডেলের RAM/ROM অনুযায়ী দাম এখনো যোগ করা হয়নি।')),
+            if (variants.isNotEmpty) ...[
+              DropdownButtonFormField<String>(
+                value: selected,
+                decoration: const InputDecoration(labelText: 'RAM / ROM ভ্যারিয়েন্ট'),
+                items: variants.map((v) => DropdownMenuItem<String>(
+                  value: v['id'].toString(),
+                  child: Text('${v['ram_gb']}GB RAM / ${v['storage_gb']}GB ROM'),
+                )).toList(),
+                onChanged: (v) => setSheet(() => selected = v),
+              ),
+              const SizedBox(height: 12),
+              if (current != null) ...[
+                _priceLine('অফিসিয়াল দাম', current['official_price_bdt']),
+                _priceLine('আনঅফিসিয়াল দাম', current['unofficial_price_bdt']),
+                if (current['official_checked_at'] != null)
+                  Text('অফিসিয়াল দাম যাচাই: ${current['official_checked_at']}',
+                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                if (current['unofficial_checked_at'] != null)
+                  Text('আনঅফিসিয়াল দাম যাচাই: ${current['unofficial_checked_at']}',
+                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                if ((current['official_source_url'] ?? '').toString().isNotEmpty)
+                  SelectableText('অফিসিয়াল সূত্র: ${current['official_source_url']}'),
+                if ((current['unofficial_source_url'] ?? '').toString().isNotEmpty)
+                  SelectableText('আনঅফিসিয়াল সূত্র: ${current['unofficial_source_url']}'),
+              ],
+            ],
+            if (isAdmin) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () async {
+                  await _editVariantPrice(p, current);
+                  if (!mounted) return;
+                  Navigator.pop(ctx);
+                  _showPhoneDetails(p);
+                },
+                icon: const Icon(Icons.price_change),
+                label: const Text('এই ভ্যারিয়েন্টের দাম যোগ / পরিবর্তন'),
+              ),
+            ],
+            if (p['source_url'] != null) SelectableText('স্পেসিফিকেশনের সূত্র: ${p['source_url']}'),
+            const SizedBox(height: 8),
+            const Text('দাম দোকান ও স্টকভেদে বদলাতে পারে। কেনার আগে বিক্রেতার কাছে নিশ্চিত করুন।',
+              style: TextStyle(fontSize: 12, color: Colors.grey)),
+          ]),
+        ));
+      }),
+    );
+  }
+
+  Widget _priceLine(String label, dynamic value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+      Text(value == null ? 'দাম পাওয়া যায়নি' : '৳ ${value.toString()}',
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: blue)),
+    ]),
+  );
+
+  Future<void> _editVariantPrice(Map<String, dynamic> phone, Map<String, dynamic>? old) async {
+    final ram = TextEditingController(text: old?['ram_gb']?.toString() ?? '');
+    final rom = TextEditingController(text: old?['storage_gb']?.toString() ?? '');
+    final official = TextEditingController(text: old?['official_price_bdt']?.toString() ?? '');
+    final unofficial = TextEditingController(text: old?['unofficial_price_bdt']?.toString() ?? '');
+    final officialUrl = TextEditingController(text: old?['official_source_url']?.toString() ?? '');
+    final unofficialUrl = TextEditingController(text: old?['unofficial_source_url']?.toString() ?? '');
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('RAM/ROM অনুযায়ী দাম সেট করুন'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: ram, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'RAM (GB)')),
+        TextField(controller: rom, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ROM / Storage (GB)')),
+        TextField(controller: official, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'অফিসিয়াল দাম (৳)')),
+        TextField(controller: unofficial, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'আনঅফিসিয়াল দাম (৳)')),
+        TextField(controller: officialUrl, decoration: const InputDecoration(labelText: 'অফিসিয়াল দামের সূত্র URL')),
+        TextField(controller: unofficialUrl, decoration: const InputDecoration(labelText: 'আনঅফিসিয়াল দামের সূত্র URL')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('সংরক্ষণ')),
+      ],
+    ));
+    if (ok == true) {
+      try {
+        final r = int.parse(ram.text.trim());
+        final s = int.parse(rom.text.trim());
+        await db.from('phone_variant_prices').upsert({
+          'phone_id': phone['id'], 'ram_gb': r, 'storage_gb': s,
+          'official_price_bdt': official.text.trim().isEmpty ? null : num.parse(official.text.trim()),
+          'unofficial_price_bdt': unofficial.text.trim().isEmpty ? null : num.parse(unofficial.text.trim()),
+          'official_source_url': officialUrl.text.trim().isEmpty ? null : officialUrl.text.trim(),
+          'unofficial_source_url': unofficialUrl.text.trim().isEmpty ? null : unofficialUrl.text.trim(),
+          'official_checked_at': official.text.trim().isEmpty ? null : DateTime.now().toUtc().toIso8601String(),
+          'unofficial_checked_at': unofficial.text.trim().isEmpty ? null : DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'phone_id,ram_gb,storage_gb');
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ভ্যারিয়েন্টের দাম সংরক্ষণ হয়েছে।')));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('দাম সংরক্ষণ হয়নি: $e')));
+      }
+    }
+    ram.dispose(); rom.dispose(); official.dispose(); unofficial.dispose();
+    officialUrl.dispose(); unofficialUrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -290,36 +426,7 @@ class _CatalogPageState extends State<CatalogPage> {
                 style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text('মুক্তির তারিখ: ${p['released_date'] ?? 'তথ্য নেই'}'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 10),
-                        if (p['release_status'] != null) Text('অবস্থা: ${p['release_status']}'),
-                        if (p['released_date'] != null) Text('মুক্তি: ${p['released_date']}'),
-                        if (p['chipset'] != null) Text('চিপসেট: ${p['chipset']}'),
-                        if (p['display'] != null) Text('ডিসপ্লে: ${p['display']}'),
-                        if (p['memory_options'] != null) Text('RAM/স্টোরেজ: ${p['memory_options']}'),
-                        if (p['camera'] != null) Text('ক্যামেরা: ${p['camera']}'),
-                        if (p['battery'] != null) Text('ব্যাটারি: ${p['battery']}'),
-                        if (p['charging'] != null) Text('চার্জিং: ${p['charging']}'),
-                        if (p['network'] != null) Text('নেটওয়ার্ক: ${p['network']}'),
-                        if (p['specifications'] is Map)
-                          ...(p['specifications'] as Map).entries.map((e) => Text('${e.key}: ${e.value}')),
-                        if (p['source_name'] != null) Text('তথ্যসূত্র: ${p['source_name']}'),
-                        if (p['source_url'] != null) SelectableText(p['source_url'].toString()),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              onTap: () => _showPhoneDetails(p),
             ),
           )),
         ],
