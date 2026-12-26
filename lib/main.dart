@@ -291,19 +291,55 @@ class CategoryLandingPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF5F8FC),
     appBar: AppBar(backgroundColor: Colors.white, title: Text(title)),
-    body: Center(child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 104, height: 104,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: const Color(0xFFE3EAF1))),
-          child: Icon(icon, size: 56, color: const Color(0xFF244E70))),
-        const SizedBox(height: 20),
-        Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF14243A))),
-        const SizedBox(height: 8),
-        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF718092))),
-      ]),
-    )),
+    body: FutureBuilder<List<Map<String, dynamic>>>(
+      future: db.from('products').select().eq('category', title).eq('is_active', true).order('created_at', ascending: false),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text('Could not load $title products.'));
+        }
+        final items = snapshot.data ?? [];
+        if (items.isEmpty) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 104, height: 104,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: const Color(0xFFE3EAF1))),
+                child: Icon(icon, size: 56, color: const Color(0xFF244E70))),
+              const SizedBox(height: 20),
+              Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: Color(0xFF14243A))),
+              const SizedBox(height: 8),
+              Text('No $title products have been added yet.', textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF718092))),
+            ]),
+          ));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(14),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            final p = items[index];
+            final urls = p['image_urls'];
+            final image = urls is List && urls.isNotEmpty ? urls.first.toString() : '';
+            return Card(
+              color: Colors.white,
+              child: ListTile(
+                leading: image.isEmpty ? Icon(icon, size: 38, color: const Color(0xFF244E70))
+                  : Image.network(image, width: 58, height: 58, fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Icon(icon, size: 38, color: const Color(0xFF244E70))),
+                title: Text('${p['brand'] ?? ''} ${p['model'] ?? p['name'] ?? ''}'.trim(),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('BDT ${p['price'] ?? 0} • Stock: ${p['stock_quantity'] ?? 0}'),
+              ),
+            );
+          },
+        );
+      },
+    ),
   );
 }
 
@@ -492,10 +528,11 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> addProduct() async {
     if (!appAdminSession || db.auth.currentUser == null) return;
-    final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController();
+    final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController(), category = TextEditingController(text: 'Phones');
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Add New Phone'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: category, decoration: const InputDecoration(labelText: 'Category (Phones, Tablets, Laptops, Audio, Wearables, Accessories, Appliances)')),
         TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
         TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
         TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (BDT)')),
@@ -510,6 +547,7 @@ class _AdminPageState extends State<AdminPage> {
         await db.from('products').insert({
           'name': '${brand.text.trim()} ${model.text.trim()}'.trim(),
           'brand': brand.text.trim(), 'model': model.text.trim(),
+          'category': category.text.trim().isEmpty ? 'Phones' : category.text.trim(),
           'price': num.tryParse(price.text) ?? 0,
           'stock_quantity': int.tryParse(stock.text) ?? 0,
           'description': desc.text.trim(),
@@ -519,7 +557,7 @@ class _AdminPageState extends State<AdminPage> {
         toast('Product added.'); await refresh();
       } catch (e) { toast('Could not add product: $e'); }
     }
-    brand.dispose(); model.dispose(); price.dispose(); stock.dispose(); desc.dispose(); image.dispose();
+    brand.dispose(); model.dispose(); price.dispose(); stock.dispose(); desc.dispose(); image.dispose(); category.dispose();
   }
   Future<void> remove(Map<String,dynamic> p) async {
     if (!appAdminSession || db.auth.currentUser == null) return;
