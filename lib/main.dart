@@ -99,7 +99,7 @@ class _ShopPageState extends State<ShopPage> {
       actions: [
         IconButton(tooltip: 'Full Phone Catalog', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
         if (appAdminSession && db.auth.currentUser != null)
-          TextButton.icon(tooltip: 'Admin logout', icon: const Icon(Icons.logout_rounded), label: const Text('Logout'), onPressed: adminLogout)
+          Tooltip(message: 'Admin logout', child: TextButton.icon(icon: const Icon(Icons.logout_rounded), label: const Text('Logout'), onPressed: adminLogout))
         else
           IconButton(tooltip: 'Admin login', icon: const Icon(Icons.admin_panel_settings_outlined), onPressed: adminLogin),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
@@ -122,12 +122,12 @@ class _ShopPageState extends State<ShopPage> {
       const Text('SHOP BY CATEGORY', style: TextStyle(fontSize: 13, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
       const SizedBox(height: 10),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: GridView.count(
-        crossAxisCount: 4,
+        crossAxisCount: MediaQuery.of(context).size.width < 390 ? 3 : 4,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 10,
         mainAxisSpacing: 12,
-        childAspectRatio: 1.05,
+        childAspectRatio: MediaQuery.of(context).size.width < 390 ? 0.95 : 1.05,
         children: [
           _categoryShortcut('Phones', Icons.phone_iphone_rounded),
           _categoryShortcut('Tablets', Icons.tablet_mac_rounded),
