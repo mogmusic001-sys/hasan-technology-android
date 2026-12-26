@@ -196,7 +196,7 @@ class _ShopPageState extends State<ShopPage> {
       const SizedBox(height: 6),
       Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF536273))),
     ]),
-  );
+  ));
 
   Future<void> adminLogin() async {
     final email = TextEditingController();
@@ -783,7 +783,7 @@ class _CatalogPageState extends State<CatalogPage> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             if (variants.isEmpty)
               const Padding(padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('Prices for this model's RAM/ROM variants have not been added yet.')),
+                child: Text("Prices for this model's RAM/ROM variants have not been added yet.")),
             if (variants.isNotEmpty) ...[
               DropdownButtonFormField<String>(
                 value: selected,
@@ -831,7 +831,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   _showPhoneDetails(p);
                 },
                 icon: const Icon(Icons.price_change),
-                label: const Text('Add / Edit This Variant's Price'),
+                label: const Text("Add / Edit This Variant's Price"),
               ),
             ],
             if (p['source_url'] != null) SelectableText('Specifications Source: ${p['source_url']}'),
