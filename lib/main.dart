@@ -544,11 +544,26 @@ class _CatalogPageState extends State<CatalogPage> {
   bool _migratingImages = false;
   bool _exportingBackup = false;
   bool _isAdmin = false;
+  late final StreamSubscription<AuthState> _catalogAuthSubscription;
 
   @override
   void initState() {
     super.initState();
+    _catalogAuthSubscription = db.auth.onAuthStateChange.listen((event) {
+      if (event.event == AuthChangeEvent.signedOut) {
+        appAdminSession = false;
+        if (mounted) setState(() => _isAdmin = false);
+      } else if (event.event == AuthChangeEvent.signedIn) {
+        _verifyAdminAccess();
+      }
+    });
     loadPhones();
+  }
+
+  @override
+  void dispose() {
+    _catalogAuthSubscription.cancel();
+    super.dispose();
   }
 
   Future<void> _verifyAdminAccess() async {
@@ -1061,6 +1076,11 @@ class _CatalogPageState extends State<CatalogPage> {
               icon: _exportingBackup ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.backup_outlined)),
             IconButton(tooltip: 'Store Rights-Verified Images', onPressed: _migratingImages ? null : _migratePhoneImages,
               icon: _migratingImages ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_upload_outlined)),
+            IconButton(tooltip: 'Admin logout', onPressed: () async {
+              await db.auth.signOut();
+              appAdminSession = false;
+              if (mounted) setState(() => _isAdmin = false);
+            }, icon: const Icon(Icons.logout_rounded)),
           ],
           IconButton(onPressed: loadPhones, icon: const Icon(Icons.refresh_rounded)),
         ],
