@@ -307,21 +307,58 @@ class _AdminPageState extends State<AdminPage> {
       if (mounted) setState(() { items = List<Map<String,dynamic>>.from(data); loading = false; });
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
-  @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Admin Dashboard'), actions: [
-      IconButton(tooltip: 'Manage Admin Emails', onPressed: manageAdminEmails, icon: const Icon(Icons.manage_accounts)),
-      IconButton(onPressed: () async { appAdminSession = false; await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout))
-    ]),
-    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('Add Phone')),
-    body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: refresh, child: ListView(padding: const EdgeInsets.all(14), children: [
-      Text('Total products: ${items.length}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      ...items.map((p) => Card(child: ListTile(
-        title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}'),
-        subtitle: Text('BDT ${p['price'] ?? 0} • Stock ${p['stock_quantity'] ?? 0}'),
-        trailing: IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red), onPressed: () => remove(p)),
-      ))),
-    ])),
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF5F6F8),
+    appBar: AppBar(
+      backgroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0,
+      title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF14243A))),
+      actions: [
+        IconButton(tooltip: 'Manage Admin Emails', onPressed: manageAdminEmails, icon: const Icon(Icons.manage_accounts_outlined)),
+        IconButton(tooltip: 'Sign Out', onPressed: () async { appAdminSession = false; await db.auth.signOut(); if (mounted) Navigator.pop(context); }, icon: const Icon(Icons.logout_rounded)),
+      ],
+    ),
+    floatingActionButton: FloatingActionButton.extended(onPressed: addProduct, icon: const Icon(Icons.add), label: const Text('Add Product')),
+    body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(padding: const EdgeInsets.all(14), children: [
+        Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: const LinearGradient(colors: [Color(0xFF10243B), Color(0xFF1B527C)])),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('STORE MANAGEMENT', style: TextStyle(color: Color(0xFF8ED8F8), fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            const Text('Welcome, Admin', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            Row(children: [
+              const Icon(Icons.inventory_2_outlined, color: Colors.white70, size: 20),
+              const SizedBox(width: 8),
+              Text('${items.length} products in your store', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 18),
+        const Text('PRODUCT MANAGEMENT', style: TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
+        const SizedBox(height: 9),
+        if (items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No products have been added yet.'))),
+        ...items.map((p) => Container(
+          margin: const EdgeInsets.only(bottom: 9),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFE8ECF0))),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            leading: (p['image_urls'] is List && (p['image_urls'] as List).isNotEmpty)
+              ? ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.network((p['image_urls'] as List).first.toString(), width: 62, height: 62, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.phone_android_rounded)))
+              : Container(width: 52, height: 58, decoration: BoxDecoration(color: const Color(0xFFF1F4F7), borderRadius: BorderRadius.circular(9)), child: const Icon(Icons.phone_android_rounded, color: Color(0xFF8292A1))),
+            title: Text('${p['brand'] ?? ''} ${p['model'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text('BDT ${p['price'] ?? 0}  •  Stock ${p['stock_quantity'] ?? 0}', style: const TextStyle(fontSize: 11, color: Color(0xFF718092)))),
+            trailing: IconButton(tooltip: 'Delete product', icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent), onPressed: () => remove(p)),
+          ),
+        )),
+        const SizedBox(height: 70),
+      ]),
+    ),
   );
+
   Future<void> addProduct() async {
     if (!appAdminSession || db.auth.currentUser == null) return;
     final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController();
