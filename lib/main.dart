@@ -67,9 +67,12 @@ class _ShopPageState extends State<ShopPage> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       backgroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleSpacing: 18,
       title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('HASAN TECHNOLOGY', style: TextStyle(fontWeight: FontWeight.w900, color: blue)),
-        Text('Your Trusted Mobile Shop', style: TextStyle(fontSize: 11)),
+        Text('HASAN TECHNOLOGY', style: TextStyle(fontSize: 17, letterSpacing: .5, fontWeight: FontWeight.w900, color: Color(0xFF14243A))),
+        Text('SMART LIFE. SMART CHOICE.', style: TextStyle(fontSize: 9, letterSpacing: 1.2, color: Color(0xFF7B8794))),
       ]),
       actions: [
         IconButton(tooltip: 'Full Phone Catalog', icon: const Icon(Icons.phone_android), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
@@ -77,15 +80,38 @@ class _ShopPageState extends State<ShopPage> {
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: load),
       ],
     ),
-    body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
-      TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(hintText: 'Search phone name', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
+    body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.only(bottom: 20), children: [
+      TextField(onChanged: (v) => setState(() => search = v), decoration: InputDecoration(hintText: 'Search products, brands and models', hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF98A2AE)), prefixIcon: const Icon(Icons.search_rounded), suffixIcon: const Icon(Icons.tune_rounded), filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(vertical: 13), border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none))),
+      const SizedBox(height: 16),
+      Container(height: 164, padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF10243B), Color(0xFF1B527C)])), child: Stack(children: [
+        const Positioned(right: 0, top: 8, child: Icon(Icons.devices_other_rounded, size: 110, color: Color(0x3348B8E8))),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Text('UPGRADE YOUR TECH', style: TextStyle(color: Color(0xFF8ED8F8), fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          const Text('Find your next\nfavourite device.', style: TextStyle(color: Colors.white, fontSize: 23, height: 1.12, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          InkWell(onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())), child: Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)), child: const Text('EXPLORE CATALOG  →', style: TextStyle(color: Color(0xFF14243A), fontSize: 10, fontWeight: FontWeight.w900)))),
+        ]),
+      ])),
+      const SizedBox(height: 18),
+      const Text('SHOP BY CATEGORY', style: TextStyle(fontSize: 13, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
+      const SizedBox(height: 10),
+      SizedBox(height: 92, child: ListView(scrollDirection: Axis.horizontal, children: [
+        _categoryShortcut('Phones', Icons.phone_iphone_rounded),
+        _categoryShortcut('Tablets', Icons.tablet_mac_rounded),
+        _categoryShortcut('Laptops', Icons.laptop_mac_rounded),
+        _categoryShortcut('Audio', Icons.headphones_rounded),
+        _categoryShortcut('Wearables', Icons.watch_rounded),
+        _categoryShortcut('Accessories', Icons.cable_rounded),
+        _categoryShortcut('Appliances', Icons.kitchen_rounded),
+      ])),
       const SizedBox(height: 16),
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFFDDEEFF), Color(0xFFF0F7FF)])), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Find Your Next Phone', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: blue)),
         SizedBox(height: 5), Text('Best smartphones at the best prices.'),
       ])),
       const SizedBox(height: 18),
-      const Text('Mobile Catalog', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+      const Text('FEATURED PRODUCTS', style: TextStyle(fontSize: 13, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
       const SizedBox(height: 8),
       if (loading) const Center(child: Padding(padding: EdgeInsets.all(35), child: CircularProgressIndicator())),
       if (!loading && filtered.isEmpty && filteredCatalogPreview.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No mobile phones have been added yet.'))),
@@ -122,6 +148,8 @@ class _ShopPageState extends State<ShopPage> {
     ])),
     bottomNavigationBar: NavigationBar(
       backgroundColor: Colors.white,
+      elevation: 8,
+      height: 66,
       selectedIndex: _selectedTab,
       onDestinationSelected: (index) {
         setState(() => _selectedTab = index);
@@ -155,6 +183,19 @@ class _ShopPageState extends State<ShopPage> {
         NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
       ],
     ),
+  );
+
+
+  Widget _categoryShortcut(String label, IconData icon) => SizedBox(width: 78, child: InkWell(
+    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => label == 'Appliances'
+      ? const ReferenceSectionPage(title: 'Home Appliances', subtitle: 'Explore home appliance categories and products.', icon: Icons.kitchen_rounded)
+      : const CatalogPage())),
+    borderRadius: BorderRadius.circular(14),
+    child: Column(children: [
+      Container(width: 56, height: 56, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE7EBEF))), child: Icon(icon, color: const Color(0xFF244E70), size: 25)),
+      const SizedBox(height: 6),
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF536273))),
+    ]),
   );
 
   Future<void> adminLogin() async {
