@@ -13,7 +13,7 @@ permissions = [
 for permission in permissions:
     tag = f'<uses-permission android:name="{permission}" />'
     if permission not in text:
-        text = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n    ' + tag, text, count=1)
+        text = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    ' + tag, text, count=1)
 
 manifest.write_text(text, encoding="utf-8")
 print("Verified Android network permissions in AndroidManifest.xml")
