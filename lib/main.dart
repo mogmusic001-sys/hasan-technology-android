@@ -46,6 +46,7 @@ class ShopPage extends StatefulWidget {
 }
 class _ShopPageState extends State<ShopPage> {
   List<Map<String,dynamic>> products = [];
+  List<Map<String,dynamic>> cartItems = [];
   List<Map<String,dynamic>> catalogPreview = [];
   bool loading = true;
   String search = '';
@@ -87,6 +88,35 @@ class _ShopPageState extends State<ShopPage> {
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
   void msg(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  void addToCart(Map<String, dynamic> product) {
+    if ((product['stock_quantity'] as num? ?? 0) < 1) {
+      msg('This product is currently out of stock.');
+      return;
+    }
+    final index = cartItems.indexWhere((item) => item['product']['id'] == product['id']);
+    setState(() {
+      if (index >= 0) {
+        final current = (cartItems[index]['quantity'] as num).toInt();
+        final stock = (product['stock_quantity'] as num).toInt();
+        if (current < stock) cartItems[index]['quantity'] = current + 1;
+      } else {
+        cartItems.add({'product': Map<String, dynamic>.from(product), 'quantity': 1});
+      }
+    });
+    msg('Added to cart.');
+  }
+  void updateCartQuantity(String productId, int quantity) {
+    setState(() {
+      final index = cartItems.indexWhere((item) => item['product']['id'] == productId);
+      if (index < 0) return;
+      if (quantity <= 0) {
+        cartItems.removeAt(index);
+      } else {
+        final stock = (cartItems[index]['product']['stock_quantity'] as num? ?? 0).toInt();
+        cartItems[index]['quantity'] = quantity.clamp(1, stock > 0 ? stock : 1);
+      }
+    });
+  }
   List<Map<String,dynamic>> get filtered => products.where((p) => '${p['brand'] ?? ''} ${p['model'] ?? ''}'.toLowerCase().contains(search.toLowerCase())).toList();
   List<Map<String,dynamic>> get filteredCatalogPreview => catalogPreview.where((p) => '${p['brand'] ?? ''} ${p['model'] ?? ''}'.toLowerCase().contains(search.toLowerCase())).toList();
   @override Widget build(BuildContext context) => Scaffold(
@@ -178,8 +208,15 @@ class _ShopPageState extends State<ShopPage> {
           Text('Stock: ${p['stock_quantity'] ?? 0}'),
           if ((p['description'] ?? '').toString().isNotEmpty) Text(p['description'].toString()),
           if (p['specifications'] is Map) ...(p['specifications'] as Map).entries.map((e) => Text('${e.key}: ${e.value}')),
-          const SizedBox(height: 12),
-          const Text('Ordering and payment features will be available in a future update.'),
+          const SizedBox(height: 16),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: (p['stock_quantity'] as num? ?? 0) > 0 ? () {
+              addToCart(p);
+              Navigator.pop(context);
+            } : null,
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text('Add to Cart'),
+          )),
         ])))),
       ))),
     ])),
@@ -202,9 +239,10 @@ class _ShopPageState extends State<ShopPage> {
             title: 'Clips', subtitle: 'Product videos and short reviews will appear here.',
             icon: Icons.play_circle_outline,)));
         } else if (index == 4) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
-            title: 'Shopping Cart', subtitle: 'Your selected products will appear here.',
-            icon: Icons.shopping_cart_outlined,)));
+          Navigator.push(context, MaterialPageRoute(builder: (_) => CartPage(
+            items: cartItems,
+            onQuantityChanged: updateCartQuantity,
+          )));
         } else if (index == 5) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
             title: 'Account', subtitle: 'Sign-in, orders, saved items and support.',
@@ -281,6 +319,88 @@ class _ShopPageState extends State<ShopPage> {
       ],
     ));
     email.dispose(); pass.dispose();
+  }
+}
+
+class CartPage extends StatelessWidget {
+  final List<Map<String, dynamic>> items;
+  final void Function(String productId, int quantity) onQuantityChanged;
+  const CartPage({super.key, required this.items, required this.onQuantityChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final subtotal = items.fold<double>(0, (sum, item) {
+      final product = item['product'] as Map<String, dynamic>;
+      return sum + ((product['price'] as num?)?.toDouble() ?? 0) * (item['quantity'] as num).toInt();
+    });
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F8FC),
+      appBar: AppBar(backgroundColor: Colors.white, title: const Text('Shopping Cart')),
+      body: items.isEmpty
+        ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.shopping_cart_outlined, size: 64, color: Color(0xFF9AA8B6)),
+            SizedBox(height: 12),
+            Text('Your cart is empty', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            SizedBox(height: 5),
+            Text('Add products to your cart to see them here.'),
+          ]))
+        : ListView.separated(
+            padding: const EdgeInsets.all(14),
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 9),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              final product = item['product'] as Map<String, dynamic>;
+              final quantity = (item['quantity'] as num).toInt();
+              final images = product['image_urls'];
+              final imageUrl = images is List && images.isNotEmpty ? images.first.toString() : '';
+              return Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    imageUrl.isEmpty
+                      ? const SizedBox(width: 64, height: 64, child: Icon(Icons.devices_other, size: 34))
+                      : Image.network(imageUrl, width: 64, height: 64, fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox(width: 64, height: 64, child: Icon(Icons.devices_other))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${product['brand'] ?? ''} ${product['model'] ?? product['name'] ?? ''}'.trim(),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text('BDT ${product['price'] ?? 0}', style: const TextStyle(color: blue, fontWeight: FontWeight.w700)),
+                      Row(children: [
+                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => onQuantityChanged(product['id'].toString(), quantity - 1), icon: const Icon(Icons.remove_circle_outline)),
+                        Text('$quantity'),
+                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => onQuantityChanged(product['id'].toString(), quantity + 1), icon: const Icon(Icons.add_circle_outline)),
+                        const Spacer(),
+                        Text('BDT ${(((product['price'] as num?)?.toDouble() ?? 0) * quantity).toStringAsFixed(0)}',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ]),
+                    ])),
+                  ]),
+                ),
+              );
+            },
+          ),
+      bottomNavigationBar: items.isEmpty ? null : SafeArea(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          color: Colors.white,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w600)),
+              Text('BDT ${subtotal.toStringAsFixed(0)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: blue)),
+            ]),
+            const SizedBox(height: 10),
+            const SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: null,
+              child: Text('Checkout — coming next'),
+            )),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
