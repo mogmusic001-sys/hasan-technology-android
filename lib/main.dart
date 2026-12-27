@@ -194,17 +194,17 @@ class _ShopPageState extends State<ShopPage> {
         if (index == 1) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoryPage()));
         } else if (index == 2) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
-            title: 'Shopping Cart', subtitle: 'Your selected products will appear here.',
-            icon: Icons.shopping_cart_outlined,)));
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoryLandingPage(
+            title: 'Appliances', icon: Icons.kitchen_outlined,
+            subtitle: 'Home appliances and kitchen devices. Products will appear here when added.')));
         } else if (index == 3) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
             title: 'Clips', subtitle: 'Product videos and short reviews will appear here.',
             icon: Icons.play_circle_outline,)));
         } else if (index == 4) {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoryLandingPage(
-            title: 'Appliances', icon: Icons.kitchen_outlined,
-            subtitle: 'Home appliances and kitchen devices. Products will appear here when added.')));
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
+            title: 'Shopping Cart', subtitle: 'Your selected products will appear here.',
+            icon: Icons.shopping_cart_outlined,)));
         } else if (index == 5) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ReferenceSectionPage(
             title: 'Account', subtitle: 'Sign-in, orders, saved items and support.',
@@ -214,9 +214,9 @@ class _ShopPageState extends State<ShopPage> {
       destinations: const [
         NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
         NavigationDestination(icon: Icon(Icons.category_outlined), selectedIcon: Icon(Icons.category), label: 'Category'),
-        NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), label: 'Cart'),
+        NavigationDestination(icon: Icon(Icons.kitchen_outlined), label: 'Home Appliance'),
         NavigationDestination(icon: Icon(Icons.play_circle_outline), label: 'Clips'),
-        NavigationDestination(icon: Icon(Icons.kitchen_outlined), label: 'Appliances'),
+        NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), label: 'Cart'),
         NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
       ],
     ),
