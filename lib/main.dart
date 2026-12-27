@@ -885,161 +885,204 @@ class _CatalogPageState extends State<CatalogPage> {
     } catch (_) {}
     if (!mounted) return;
     String? selected = variants.isEmpty ? null : variants.first['id'].toString();
+    int selectedTab = 0;
+    final rawSpecs = p['specifications'] is Map
+        ? Map<String, dynamic>.from(p['specifications'] as Map)
+        : <String, dynamic>{};
+    bool visibleSpec(MapEntry<String, dynamic> e) {
+      final k = e.key.toLowerCase();
+      return !k.contains('source') && !k.contains('verified') &&
+          !k.contains('status') && !k.contains('note') &&
+          !k.contains('checked') && !k.endsWith('_url') &&
+          e.value != null && e.value.toString().trim().isNotEmpty;
+    }
+    String labelFor(String key) => key.replaceAll('_', ' ').split(' ')
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+    final specGroups = <String, List<MapEntry<String, dynamic>>>{
+      'Network & Connectivity': [],
+      'Display': [],
+      'Performance': [],
+      'Camera': [],
+      'Battery & Charging': [],
+      'Design & Build': [],
+      'Other Specifications': [],
+    };
+    for (final e in rawSpecs.entries.where(visibleSpec)) {
+      final k = e.key.toLowerCase();
+      final group = k.contains('network') || k.contains('sim') || k.contains('wifi') ||
+              k.contains('wi-fi') || k.contains('bluetooth') || k.contains('usb') || k.contains('gps')
+          ? 'Network & Connectivity'
+          : k.contains('display') || k.contains('screen') || k.contains('resolution') || k.contains('refresh')
+          ? 'Display'
+          : k.contains('chip') || k.contains('processor') || k.contains('cpu') || k.contains('gpu') ||
+              k.contains('ram') || k.contains('storage') || k.contains('os') || k.contains('memory')
+          ? 'Performance'
+          : k.contains('camera') || k.contains('video') || k.contains('flash')
+          ? 'Camera'
+          : k.contains('battery') || k.contains('charging') || k.contains('charge')
+          ? 'Battery & Charging'
+          : k.contains('weight') || k.contains('dimension') || k.contains('build') ||
+              k.contains('material') || k.contains('ip rating') || k.contains('model code')
+          ? 'Design & Build'
+          : 'Other Specifications';
+      specGroups[group]!.add(e);
+    }
+    final summary = [
+      if ((p['chipset'] ?? '').toString().trim().isNotEmpty) 'Chipset: ${p['chipset']}',
+      if ((p['display'] ?? '').toString().trim().isNotEmpty) 'Display: ${p['display']}',
+      if ((p['camera'] ?? '').toString().trim().isNotEmpty) 'Camera: ${p['camera']}',
+      if ((p['battery'] ?? '').toString().trim().isNotEmpty) 'Battery: ${p['battery']}',
+    ];
+    final description = (p['description'] ?? '').toString().trim();
+    final warranty = (p['warranty'] ?? p['warranty_info'] ?? '').toString().trim();
+    final imageUrls = <String>[];
+    if ((p['image_url'] ?? '').toString().trim().isNotEmpty) imageUrls.add(p['image_url'].toString());
+    if (p['image_urls'] is List) {
+      for (final u in p['image_urls'] as List) {
+        if (u != null && u.toString().trim().isNotEmpty && !imageUrls.contains(u.toString())) {
+          imageUrls.add(u.toString());
+        }
+      }
+    }
     await showModalBottomSheet(
-      context: context, isScrollControlled: true,
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFF7F8FA),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
         Map<String, dynamic>? current;
-        for (final v in variants) { if (v['id'].toString() == selected) { current = v; break; } }
+        for (final v in variants) {
+          if (v['id'].toString() == selected) { current = v; break; }
+        }
         final isAdmin = _isAdmin;
-        return SafeArea(child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: ListView(shrinkWrap: true, children: [
-            if (p['image_url'] != null && p['image_url'].toString().trim().isNotEmpty) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  p['image_url'].toString(),
-                  width: double.infinity,
-                  height: 190,
-                  fit: BoxFit.contain,
-                  loadingBuilder: (context, child, progress) => progress == null
-                    ? child
-                    : const SizedBox(height: 190, child: Center(child: CircularProgressIndicator())),
-                  errorBuilder: (_, __, ___) => Container(
-                    height: 120,
-                    alignment: Alignment.center,
-                    color: const Color(0xFFF1F4F8),
-                    child: const Icon(Icons.phone_android, size: 54, color: Colors.grey),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            Text('${p['brand'] ?? ''} ${p['model'] ?? ''}',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            if (p['chipset'] != null) Text('Chipset: ${p['chipset']}'),
-            if (p['display'] != null) Text('Display: ${p['display']}'),
-            if (p['camera'] != null) Text('Camera: ${p['camera']}'),
-            if (p['battery'] != null) Text('Battery: ${p['battery']}'),
-            if (p['specifications'] is Map &&
-                (p['specifications'] as Map).entries.any((e) {
-                  final key = e.key.toString().toLowerCase();
-                  return !key.contains('source') && !key.contains('verified') &&
-                      !key.contains('status') && !key.contains('note') &&
-                      !key.endsWith('_url') && e.value != null &&
-                      e.value.toString().trim().isNotEmpty;
-                })) ...[
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F8FC),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE6ECF2)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('ADDITIONAL SPECIFICATIONS',
-                      style: TextStyle(fontSize: 11, letterSpacing: .7,
-                        fontWeight: FontWeight.w900, color: Color(0xFF526477))),
-                    const SizedBox(height: 8),
-                    ...(p['specifications'] as Map).entries.where((e) {
-                      final key = e.key.toString().toLowerCase();
-                      return !key.contains('source') && !key.contains('verified') &&
-                          !key.contains('status') && !key.contains('note') &&
-                          !key.endsWith('_url') && e.value != null &&
-                          e.value.toString().trim().isNotEmpty;
-                    }).map((e) {
-                      final label = e.key.toString()
-                        .replaceAll('_', ' ')
-                        .split(' ')
-                        .map((word) => word.isEmpty ? word :
-                          '${word[0].toUpperCase()}${word.substring(1)}')
-                        .join(' ');
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 4, child: Text(label,
-                              style: const TextStyle(fontSize: 12,
-                                color: Color(0xFF718096), fontWeight: FontWeight.w600))),
-                            const SizedBox(width: 10),
-                            Expanded(flex: 6, child: Text(e.value.toString(),
-                              textAlign: TextAlign.end,
-                              style: const TextStyle(fontSize: 12,
-                                color: Color(0xFF26374A), fontWeight: FontWeight.w600))),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-            ],
-            const Divider(height: 24),
-            const Text('Bangladesh Prices by RAM/ROM Variant',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            if (variants.isEmpty)
-              const Padding(padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text("Prices for this model's RAM/ROM variants have not been added yet.")),
-            if (variants.isNotEmpty) ...[
-              DropdownButtonFormField<String>(
-                value: selected,
-                decoration: const InputDecoration(labelText: 'RAM / ROM Variant'),
-                items: variants.map((v) => DropdownMenuItem<String>(
-                  value: v['id'].toString(),
-                  child: Text('${v['ram_gb']}GB RAM / ${v['storage_gb']}GB ROM'),
-                )).toList(),
-                onChanged: (v) => setSheet(() => selected = v),
-              ),
-              const SizedBox(height: 12),
-              if (current != null) ...[
-                _priceLine('Official Price', current['official_price_bdt']),
-                _priceLine('Unofficial Price', current['unofficial_price_bdt']),
-                if (current['official_checked_at'] != null)
-                  Text('Official Price Checked: ${current['official_checked_at']}',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                if (current['unofficial_checked_at'] != null)
-                  Text('Unofficial Price Checked: ${current['unofficial_checked_at']}',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                if ((current['official_source_url'] ?? '').toString().isNotEmpty)
-                  SelectableText('Official Source: ${current['official_source_url']}'),
-                if ((current['unofficial_source_url'] ?? '').toString().isNotEmpty)
-                  SelectableText('Unofficial Source: ${current['unofficial_source_url']}'),
+        Widget specSection(String title, List<MapEntry<String, dynamic>> entries) {
+          if (entries.isEmpty) return const SizedBox.shrink();
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(14, 13, 14, 7),
+                child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 11,
+                  letterSpacing: .7, fontWeight: FontWeight.w900, color: Color(0xFF526477)))),
+              ...entries.map((e) => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFF0F2F5)))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(flex: 4, child: Text(labelFor(e.key),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF718096), fontWeight: FontWeight.w600))),
+                  const SizedBox(width: 10),
+                  Expanded(flex: 6, child: Text(e.value.toString(), textAlign: TextAlign.end,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF26374A), fontWeight: FontWeight.w600))),
+                ]),
+              )),
+            ]),
+          );
+        }
+        return SafeArea(child: FractionallySizedBox(
+          heightFactor: .96,
+          child: Column(children: [
+            Container(width: 38, height: 4, margin: const EdgeInsets.only(top: 8, bottom: 5),
+              decoration: BoxDecoration(color: const Color(0xFFD2D7DE), borderRadius: BorderRadius.circular(8))),
+            Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 20), children: [
+              if (imageUrls.isNotEmpty) ...[
+                Container(height: 230, padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                  child: PageView.builder(
+                    itemCount: imageUrls.length,
+                    itemBuilder: (_, i) => Image.network(imageUrls[i], fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.devices_other, size: 64, color: Colors.grey)),
+                  )),
+                if (imageUrls.length > 1) Padding(padding: const EdgeInsets.only(top: 8),
+                  child: Text('${imageUrls.length} product images', textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 11, color: Colors.grey))),
+                const SizedBox(height: 14),
               ],
-            ],
-            if (isAdmin) ...[
+              Text('${p['brand'] ?? ''}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+                color: Color(0xFF536273))),
+              const SizedBox(height: 3),
+              Text('${p['model'] ?? ''}', style: const TextStyle(fontSize: 23, height: 1.15,
+                fontWeight: FontWeight.w900, color: Color(0xFF172333))),
+              const SizedBox(height: 8),
+              if (variants.isNotEmpty) ...[
+                Text('BDT ${current?['official_price_bdt'] ?? 'Price unavailable'}',
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: blue)),
+                const SizedBox(height: 5),
+                DropdownButtonFormField<String>(
+                  value: selected,
+                  decoration: const InputDecoration(labelText: 'Select RAM / ROM',
+                    filled: true, fillColor: Colors.white, border: OutlineInputBorder()),
+                  items: variants.map((v) => DropdownMenuItem<String>(
+                    value: v['id'].toString(),
+                    child: Text('${v['ram_gb']}GB RAM / ${v['storage_gb']}GB ROM'),
+                  )).toList(),
+                  onChanged: (v) => setSheet(() => selected = v),
+                ),
+                if (current != null) ...[
+                  const SizedBox(height: 8),
+                  _priceLine('Official Price', current['official_price_bdt']),
+                  _priceLine('Unofficial Price', current['unofficial_price_bdt']),
+                ],
+              ],
+              if (summary.isNotEmpty) Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 14),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ...summary.map((line) => Padding(padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(line, style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF26374A))))),
+                ]),
+              ),
+              Row(children: [
+                for (var i = 0; i < 3; i++)
+                  Expanded(child: Padding(padding: const EdgeInsets.only(right: 6),
+                    child: InkWell(onTap: () => setSheet(() => selectedTab = i),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(color: selectedTab == i ? const Color(0xFFEF8A2F) : Colors.white,
+                          borderRadius: BorderRadius.circular(8)),
+                        child: Text(['Specifications', 'Description', 'Warranty'][i],
+                          textAlign: TextAlign.center, style: TextStyle(fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: selectedTab == i ? Colors.white : const Color(0xFF364454))))))),
+              ]),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () async {
+              if (selectedTab == 0) ...[
+                for (final entry in specGroups.entries) specSection(entry.key, entry.value),
+                if (specGroups.values.every((v) => v.isEmpty) && summary.isEmpty)
+                  const Padding(padding: EdgeInsets.all(18), child: Text('Specifications will be updated soon.')),
+              ] else if (selectedTab == 1) Container(
+                width: double.infinity, padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                child: Text(description.isEmpty ? 'Description will be updated soon.' : description,
+                  style: const TextStyle(fontSize: 13, height: 1.55, color: Color(0xFF354456))),
+              ) else Container(
+                width: double.infinity, padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                child: Text(warranty.isEmpty ? 'Warranty information will be updated soon.' : warranty,
+                  style: const TextStyle(fontSize: 13, height: 1.55, color: Color(0xFF354456))),
+              ),
+              if (isAdmin) ...[
+                const SizedBox(height: 14),
+                OutlinedButton.icon(onPressed: () async {
                   await _editVariantPrice(p, null);
                   if (!mounted) return;
                   Navigator.pop(ctx);
                   _showPhoneDetails(p);
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Add RAM/ROM Variant'),
-              ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () async {
+                }, icon: const Icon(Icons.add), label: const Text('Add RAM/ROM Variant')),
+                OutlinedButton.icon(onPressed: () async {
                   await _editVariantPrice(p, current);
                   if (!mounted) return;
                   Navigator.pop(ctx);
                   _showPhoneDetails(p);
-                },
-                icon: const Icon(Icons.price_change),
-                label: const Text("Add / Edit This Variant's Price"),
-              ),
-            ],
-            if (p['source_url'] != null) SelectableText('Specifications Source: ${p['source_url']}'),
-            const SizedBox(height: 8),
-            const Text('Prices may vary by store and stock. Confirm with the seller before purchasing.',
-              style: TextStyle(fontSize: 12, color: Colors.grey)),
+                }, icon: const Icon(Icons.price_change), label: const Text('Edit Selected Variant Price')),
+              ],
+            ])),
+            Container(padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+              decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE8EBEF)))),
+              child: Row(children: [
+                Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'))),
+              ])),
           ]),
         ));
       }),
