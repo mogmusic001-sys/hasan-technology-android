@@ -422,6 +422,7 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   List<Map<String,dynamic>> items = [];
   bool loading = true;
+  bool _migratingImages = false;
   @override void initState() { super.initState(); refresh(); }
   void toast(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   Future<void> manageAdminEmails() async {
@@ -463,6 +464,62 @@ class _AdminPageState extends State<AdminPage> {
     email.dispose();
   }
 
+  Future<void> migrateCatalogImages() async {
+    if (!appAdminSession || db.auth.currentUser == null) {
+      toast('Only signed-in administrators can migrate images.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Store verified catalog images?'),
+        content: const Text(
+          'This will copy only images with verified reuse-rights information into your Supabase product-images bucket. '
+          'Images without the required rights details will be skipped. The production catalog will not be changed.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _migratingImages = true);
+    var stored = 0, skipped = 0, failed = 0, alreadyStored = 0, scanned = 0;
+    try {
+      final token = db.auth.currentSession?.accessToken;
+      if (token == null || token.isEmpty) throw Exception('Admin session expired. Please sign in again.');
+      for (var offset = 0; offset < 500; offset += 25) {
+        final response = await db.functions.invoke(
+          'migrate-phone-images',
+          headers: {'Authorization': 'Bearer $token'},
+          body: {'offset': offset, 'limit': 25},
+        );
+        if (response.status != 200) {
+          throw Exception(response.data?.toString() ?? 'Image storage failed');
+        }
+        final result = Map<String, dynamic>.from(response.data as Map);
+        scanned += (result['returned'] as num?)?.toInt() ?? 0;
+        stored += (result['stored'] as num?)?.toInt() ?? 0;
+        skipped += (result['skipped'] as num?)?.toInt() ?? 0;
+        failed += (result['failed'] as num?)?.toInt() ?? 0;
+        final details = result['results'];
+        if (details is List) {
+          alreadyStored += details.where((item) =>
+            item is Map && item['status'] == 'already_stored').length;
+        }
+        if (((result['returned'] as num?)?.toInt() ?? 0) < 25) break;
+      }
+      if (mounted) {
+        toast('Checked: $scanned • Newly stored: $stored • Already stored: $alreadyStored • Skipped: $skipped • Failed: $failed');
+      }
+    } catch (e) {
+      if (mounted) toast('Image migration error: $e');
+    } finally {
+      if (mounted) setState(() => _migratingImages = false);
+    }
+  }
+
   Future<void> refresh() async {
     try {
       final data = await db.from('products').select().order('created_at', ascending: false);
@@ -502,6 +559,22 @@ class _AdminPageState extends State<AdminPage> {
           ]),
         ),
         const SizedBox(height: 18),
+        Card(
+          color: Colors.white,
+          child: ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined, color: blue, size: 30),
+            title: const Text('Image Migration', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text('Store rights-verified catalog photos in Supabase Storage.'),
+            trailing: _migratingImages
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+              : OutlinedButton.icon(
+                  onPressed: _migratingImages ? null : migrateCatalogImages,
+                  icon: const Icon(Icons.upload_rounded, size: 17),
+                  label: const Text('Run'),
+                ),
+          ),
+        ),
+        const SizedBox(height: 14),
         const Text('PRODUCT MANAGEMENT', style: TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w900, color: Color(0xFF26374A))),
         const SizedBox(height: 9),
         if (items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No products have been added yet.'))),
@@ -848,11 +921,14 @@ class _CatalogPageState extends State<CatalogPage> {
       return;
     }
     setState(() => _migratingImages = true);
-    var stored = 0, skipped = 0, failed = 0;
+    var stored = 0, skipped = 0, failed = 0, alreadyStored = 0;
     try {
+      final token = db.auth.currentSession?.accessToken;
+      if (token == null || token.isEmpty) throw Exception('Admin session expired. Please sign in again.');
       for (var offset = 0; offset < 500; offset += 25) {
         final response = await db.functions.invoke(
           'migrate-phone-images',
+          headers: {'Authorization': 'Bearer $token'},
           body: {'offset': offset, 'limit': 25},
         );
         if (response.status != 200) {
@@ -862,11 +938,16 @@ class _CatalogPageState extends State<CatalogPage> {
         stored += (result['stored'] as num?)?.toInt() ?? 0;
         skipped += (result['skipped'] as num?)?.toInt() ?? 0;
         failed += (result['failed'] as num?)?.toInt() ?? 0;
+        final details = result['results'];
+        if (details is List) {
+          alreadyStored += details.where((item) =>
+            item is Map && item['status'] == 'already_stored').length;
+        }
         if (((result['returned'] as num?)?.toInt() ?? 0) < 25) break;
       }
       await loadPhones();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Stored in Supabase: $stored • Not approved/skipped: $skipped • Failed: $failed')));
+        SnackBar(content: Text('Newly stored: $stored • Already stored: $alreadyStored • Skipped: $skipped • Failed: $failed')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Image storage error: $e')));
