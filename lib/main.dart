@@ -605,42 +605,127 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> addProduct() async {
     if (!appAdminSession || db.auth.currentUser == null) return;
     final brand = TextEditingController(), model = TextEditingController(), price = TextEditingController(), stock = TextEditingController(), desc = TextEditingController(), image = TextEditingController(), category = TextEditingController(text: 'Phones');
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Add New Phone'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<String>(
-          value: category.text,
-          decoration: const InputDecoration(labelText: 'Product Category'),
-          items: const ['Phones', 'Tablets', 'Laptops', 'Audio', 'Wearables', 'Accessories', 'Appliances']
-            .map((value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
-          onChanged: (value) { if (value != null) category.text = value; },
-        ),
-        TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
-        TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
-        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (BDT)')),
-        TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stock')),
-        TextField(controller: image, decoration: const InputDecoration(labelText: 'Image URL (optional)')),
-        TextField(controller: desc, decoration: const InputDecoration(labelText: 'Description')),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save'))],
+    XFile? selectedImage;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: const Text('Add New Product'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: category.text,
+            decoration: const InputDecoration(labelText: 'Product Category'),
+            items: const ['Phones', 'Tablets', 'Laptops', 'Audio', 'Wearables', 'Accessories', 'Appliances']
+              .map((value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
+            onChanged: (value) { if (value != null) category.text = value; },
+          ),
+          TextField(controller: brand, decoration: const InputDecoration(labelText: 'Brand')),
+          TextField(controller: model, decoration: const InputDecoration(labelText: 'Model')),
+          TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (BDT)')),
+          TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stock')),
+          TextField(controller: image, decoration: const InputDecoration(labelText: 'Image URL (optional)')),
+          const SizedBox(height: 10),
+          if (selectedImage != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.file(File(selectedImage!.path), height: 130, width: double.infinity, fit: BoxFit.contain),
+            ),
+            TextButton.icon(
+              onPressed: () => setLocal(() => selectedImage = null),
+              icon: const Icon(Icons.close),
+              label: const Text('Remove selected image'),
+            ),
+          ],
+          OutlinedButton.icon(
+            onPressed: () async {
+              try {
+                final picked = await ImagePicker().pickImage(
+                  source: ImageSource.gallery,
+                  imageQuality: 88,
+                  maxWidth: 2000,
+                  maxHeight: 2000,
+                );
+                if (picked != null) setLocal(() => selectedImage = picked);
+              } catch (e) {
+                toast('Could not open gallery: $e');
+              }
+            },
+            icon: const Icon(Icons.photo_library_outlined),
+            label: Text(selectedImage == null ? 'Choose from Gallery' : 'Choose another photo'),
+          ),
+          const Text('JPG, PNG or WebP • Maximum 5 MB', style: TextStyle(fontSize: 11, color: Colors.blueGrey)),
+          TextField(controller: desc, decoration: const InputDecoration(labelText: 'Description')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+        ],
+      ),
     ));
     if (ok == true) {
+      String? uploadedPath;
       try {
+        if (!appAdminSession || db.auth.currentUser == null) {
+          throw Exception('Admin session expired. Please sign in again.');
+        }
+        final imageUrls = <String>[];
+        if (image.text.trim().isNotEmpty) imageUrls.add(image.text.trim());
+        if (selectedImage != null) {
+          final bytes = await selectedImage!.readAsBytes();
+          if (bytes.length > 5 * 1024 * 1024) {
+            throw Exception('Image is larger than the 5 MB upload limit.');
+          }
+          final name = selectedImage!.name.toLowerCase();
+          String extension;
+          String mime;
+          if (name.endsWith('.jpg') || name.endsWith('.jpeg')) {
+            extension = 'jpg'; mime = 'image/jpeg';
+            if (bytes.length < 3 || bytes[0] != 0xFF || bytes[1] != 0xD8 || bytes[2] != 0xFF) {
+              throw Exception('The selected JPG file is not a valid JPEG image.');
+            }
+          } else if (name.endsWith('.png')) {
+            extension = 'png'; mime = 'image/png';
+            const signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+            if (bytes.length < signature.length || !List.generate(signature.length, (i) => bytes[i] == signature[i]).every((v) => v)) {
+              throw Exception('The selected PNG file is not a valid PNG image.');
+            }
+          } else if (name.endsWith('.webp')) {
+            extension = 'webp'; mime = 'image/webp';
+            if (bytes.length < 12 || String.fromCharCodes(bytes.sublist(0, 4)) != 'RIFF' || String.fromCharCodes(bytes.sublist(8, 12)) != 'WEBP') {
+              throw Exception('The selected WebP file is not a valid WebP image.');
+            }
+          } else {
+            throw Exception('Choose a JPG, PNG or WebP image.');
+          }
+          final stamp = DateTime.now().toUtc().microsecondsSinceEpoch;
+          uploadedPath = 'products/\${stamp}.$extension';
+          await db.storage.from('product-images').uploadBinary(
+            uploadedPath!,
+            bytes,
+            fileOptions: FileOptions(contentType: mime, cacheControl: '3600', upsert: false),
+          );
+          imageUrls.add(db.storage.from('product-images').getPublicUrl(uploadedPath!));
+        }
         await db.from('products').insert({
-          'name': '${brand.text.trim()} ${model.text.trim()}'.trim(),
+          'name': '\${brand.text.trim()} \${model.text.trim()}'.trim(),
           'brand': brand.text.trim(), 'model': model.text.trim(),
           'category': category.text.trim().isEmpty ? 'Phones' : category.text.trim(),
           'price': num.tryParse(price.text) ?? 0,
           'stock_quantity': int.tryParse(stock.text) ?? 0,
           'description': desc.text.trim(),
-          'image_urls': image.text.trim().isEmpty ? [] : [image.text.trim()],
+          'image_urls': imageUrls,
           'specifications': <String,dynamic>{}, 'is_active': true,
         });
-        toast('Product added.'); await refresh();
-      } catch (e) { toast('Could not add product: $e'); }
+        toast('Product added and image saved to Supabase Storage.');
+        await refresh();
+      } catch (e) {
+        if (uploadedPath != null) {
+          try { await db.storage.from('product-images').remove([uploadedPath]); } catch (_) {}
+        }
+        toast('Could not add product: $e');
+      }
     }
     brand.dispose(); model.dispose(); price.dispose(); stock.dispose(); desc.dispose(); image.dispose(); category.dispose();
   }
+
   Future<void> remove(Map<String,dynamic> p) async {
     if (!appAdminSession || db.auth.currentUser == null) return;
     try { await db.from('products').delete().eq('id', p['id']); toast('Product deleted.'); await refresh(); }
