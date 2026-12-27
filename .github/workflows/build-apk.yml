@@ -26,7 +26,7 @@ jobs:
           p = Path("android/app/build.gradle.kts")
           s = p.read_text()
           if 'ndkVersion = "27.0.12077973"' not in s:
-              s = s.replace('android {', 'android {\\n    ndkVersion = "27.0.12077973"', 1)
+              s = s.replace('android {', 'android {\n    ndkVersion = "27.0.12077973"', 1)
           p.write_text(s)
           PY
       - name: Ensure release APK has internet permission
