@@ -68,12 +68,16 @@ class _ShopPageState extends State<ShopPage> {
       final rows = await db.from('products').select().eq('is_active', true).order('created_at', ascending: false);
       // Load catalog photos independently of shop products so the phone catalog
       // remains visible even after products have been added to the storefront.
+      // Show every catalog image that has already been safely copied into
+      // our own Supabase Storage bucket. This keeps unverified external URLs
+      // out of the featured image strip and includes all uploaded catalog photos.
       final catalogRows = await db.from('phone_catalog_repair_staging_20261226')
-          .select('id,brand,model,image_url,released_date')
+          .select('id,brand,model,image_url,released_date,image_stored_at')
+          .not('image_stored_at', 'is', null)
           .not('image_url', 'is', null)
           .neq('image_url', '')
-          .order('released_date', ascending: false)
-          .limit(12);
+          .order('image_stored_at', ascending: false)
+          .limit(30);
       final preview = List<Map<String,dynamic>>.from(catalogRows);
       if (mounted) setState(() {
         products = List<Map<String,dynamic>>.from(rows);
