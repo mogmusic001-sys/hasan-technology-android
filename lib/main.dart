@@ -66,16 +66,15 @@ class _ShopPageState extends State<ShopPage> {
     setState(() => loading = true);
     try {
       final rows = await db.from('products').select().eq('is_active', true).order('created_at', ascending: false);
-      var preview = <Map<String,dynamic>>[];
-      if (rows.isEmpty) {
-        final catalogRows = await db.from('phone_catalog_repair_staging_20261226')
-            .select('brand,model,image_url,released_date')
-            .not('image_url', 'is', null)
-            .neq('image_url', '')
-            .order('released_date', ascending: false)
-            .limit(12);
-        preview = List<Map<String,dynamic>>.from(catalogRows);
-      }
+      // Load catalog photos independently of shop products so the phone catalog
+      // remains visible even after products have been added to the storefront.
+      final catalogRows = await db.from('phone_catalog_repair_staging_20261226')
+          .select('id,brand,model,image_url,released_date')
+          .not('image_url', 'is', null)
+          .neq('image_url', '')
+          .order('released_date', ascending: false)
+          .limit(12);
+      final preview = List<Map<String,dynamic>>.from(catalogRows);
       if (mounted) setState(() {
         products = List<Map<String,dynamic>>.from(rows);
         catalogPreview = preview;
@@ -149,8 +148,8 @@ class _ShopPageState extends State<ShopPage> {
       const SizedBox(height: 8),
       if (loading) const Center(child: Padding(padding: EdgeInsets.all(35), child: CircularProgressIndicator())),
       if (!loading && filtered.isEmpty && filteredCatalogPreview.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No mobile phones have been added yet.'))),
-      if (!loading && filtered.isEmpty && filteredCatalogPreview.isNotEmpty) ...[
-        const Padding(padding: EdgeInsets.only(top: 8, bottom: 6), child: Text('Recently Added Phones', style: TextStyle(fontWeight: FontWeight.bold))),
+      if (!loading && filteredCatalogPreview.isNotEmpty) ...[
+        const Padding(padding: EdgeInsets.only(top: 8, bottom: 6), child: Text('PHONE CATALOG • AVAILABLE IMAGES', style: TextStyle(fontWeight: FontWeight.bold))),
         ...filteredCatalogPreview.map((p) => Card(color: Colors.white, child: ListTile(
           leading: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(
             p['image_url'].toString(), width: 104, height: 72, fit: BoxFit.contain,
