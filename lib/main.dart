@@ -696,7 +696,7 @@ class _AdminPageState extends State<AdminPage> {
             throw Exception('Choose a JPG, PNG or WebP image.');
           }
           final stamp = DateTime.now().toUtc().microsecondsSinceEpoch;
-          uploadedPath = 'products/\${stamp}.$extension';
+          uploadedPath = 'products/${stamp}.$extension';
           await db.storage.from('product-images').uploadBinary(
             uploadedPath!,
             bytes,
@@ -705,7 +705,7 @@ class _AdminPageState extends State<AdminPage> {
           imageUrls.add(db.storage.from('product-images').getPublicUrl(uploadedPath!));
         }
         await db.from('products').insert({
-          'name': '\${brand.text.trim()} \${model.text.trim()}'.trim(),
+          'name': '${brand.text.trim()} ${model.text.trim()}'.trim(),
           'brand': brand.text.trim(), 'model': model.text.trim(),
           'category': category.text.trim().isEmpty ? 'Phones' : category.text.trim(),
           'price': num.tryParse(price.text) ?? 0,
