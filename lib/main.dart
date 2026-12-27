@@ -322,21 +322,48 @@ class _ShopPageState extends State<ShopPage> {
   }
 }
 
-class CartPage extends StatelessWidget {
+class CartPage extends StatefulWidget {
   final List<Map<String, dynamic>> items;
   final void Function(String productId, int quantity) onQuantityChanged;
   const CartPage({super.key, required this.items, required this.onQuantityChanged});
 
   @override
+  State<CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<CartPage> {
+  late List<Map<String, dynamic>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = widget.items.map((item) => Map<String, dynamic>.from(item)..['product'] = Map<String, dynamic>.from(item['product'] as Map)).toList();
+  }
+
+  void _changeQuantity(String productId, int quantity) {
+    widget.onQuantityChanged(productId, quantity);
+    setState(() {
+      final index = _items.indexWhere((item) => item['product']['id'].toString() == productId);
+      if (index < 0) return;
+      if (quantity <= 0) {
+        _items.removeAt(index);
+      } else {
+        final stock = (_items[index]['product']['stock_quantity'] as num? ?? 0).toInt();
+        _items[index]['quantity'] = quantity.clamp(1, stock > 0 ? stock : 1);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final subtotal = items.fold<double>(0, (sum, item) {
+    final subtotal = _items.fold<double>(0, (sum, item) {
       final product = item['product'] as Map<String, dynamic>;
       return sum + ((product['price'] as num?)?.toDouble() ?? 0) * (item['quantity'] as num).toInt();
     });
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FC),
       appBar: AppBar(backgroundColor: Colors.white, title: const Text('Shopping Cart')),
-      body: items.isEmpty
+      body: _items.isEmpty
         ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.shopping_cart_outlined, size: 64, color: Color(0xFF9AA8B6)),
             SizedBox(height: 12),
@@ -346,10 +373,10 @@ class CartPage extends StatelessWidget {
           ]))
         : ListView.separated(
             padding: const EdgeInsets.all(14),
-            itemCount: items.length,
+            itemCount: _items.length,
             separatorBuilder: (_, __) => const SizedBox(height: 9),
             itemBuilder: (context, index) {
-              final item = items[index];
+              final item = _items[index];
               final product = item['product'] as Map<String, dynamic>;
               final quantity = (item['quantity'] as num).toInt();
               final images = product['image_urls'];
@@ -370,9 +397,9 @@ class CartPage extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text('BDT ${product['price'] ?? 0}', style: const TextStyle(color: blue, fontWeight: FontWeight.w700)),
                       Row(children: [
-                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => onQuantityChanged(product['id'].toString(), quantity - 1), icon: const Icon(Icons.remove_circle_outline)),
+                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => _changeQuantity(product['id'].toString(), quantity - 1), icon: const Icon(Icons.remove_circle_outline)),
                         Text('$quantity'),
-                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => onQuantityChanged(product['id'].toString(), quantity + 1), icon: const Icon(Icons.add_circle_outline)),
+                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => _changeQuantity(product['id'].toString(), quantity + 1), icon: const Icon(Icons.add_circle_outline)),
                         const Spacer(),
                         Text('BDT ${(((product['price'] as num?)?.toDouble() ?? 0) * quantity).toStringAsFixed(0)}',
                           style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -383,7 +410,7 @@ class CartPage extends StatelessWidget {
               );
             },
           ),
-      bottomNavigationBar: items.isEmpty ? null : SafeArea(
+      bottomNavigationBar: _items.isEmpty ? null : SafeArea(
         child: Container(
           padding: const EdgeInsets.all(16),
           color: Colors.white,
